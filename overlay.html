@@ -703,6 +703,100 @@ function playHeroAudio(hero){
 
 const STORAGE_KEY = 'mlbb_draft_v2';
 
+function getState(){
+  try{ return JSON.parse(localStorage.getItem(STORAGE_KEY)||'null'); } catch(e){ return null; }
+}
+function defaultState(){
+  return {
+    blueTeamName:'BLUE SIDE', redTeamName:'RED SIDE',
+    blueNote:'', redNote:'', matchInfo:'',
+    scores:{blue:0,red:0},
+    bans:{blue:Array(5).fill(null),red:Array(5).fill(null)},
+    picks:{blue:Array(5).fill(null),red:Array(5).fill(null)},
+    players:{blue:{},red:{}},
+    activeSlot:null,
+    ts:Date.now()
+  };
+}
+
+let animatedBans  = new Set();
+let animatedPicks = new Set();
+
+function render(st){
+  document.getElementById('ovBlueName').textContent = st.blueTeamName||'BLUE SIDE';
+  document.getElementById('ovRedName').textContent  = st.redTeamName||'RED SIDE';
+  document.getElementById('ovBlueNote').textContent = st.blueNote||'Blue Side';
+  document.getElementById('ovRedNote').textContent  = st.redNote||'Red Side';
+  document.getElementById('ovMatchInfo').textContent= st.matchInfo||'Draft Phase';
+
+  const ac = st.activeSlot;
+  let phase = 'Pick & Ban Phase';
+  if(ac) phase = (ac.type==='ban'?'BAN PHASE':'PICK PHASE')+' — '+(ac.side==='blue'?'BLUE':'RED')+' TEAM';
+  document.getElementById('ovPhase').textContent = phase;
+
+  ['blue','red'].forEach(side=>{
+    const Cap = side[0].toUpperCase()+side.slice(1);
+
+    // BANS
+    const bCont = document.getElementById('ov'+Cap+'Bans');
+    bCont.innerHTML='';
+    (st.bans[side]||[]).forEach((hero,i)=>{
+      const key=side+'ban'+i;
+      const isActive = ac&&ac.side===side&&ac.type==='ban'&&ac.index===i;
+      const d=document.createElement('div');
+      d.className='ban-slot '+(hero?'filled ':'empty ')+side+'-ban'+(isActive?' active-slot':'');
+      if(!animatedBans.has(key)&&hero){d.classList.add('anim');animatedBans.add(key);}
+      if(hero){
+        const img=document.createElement('img');img.src=heroImgUrl(hero);img.alt=hero;
+        attachImgFallback(img,hero,56,56);
+        d.appendChild(img);
+        const ov=document.createElement('div');ov.className='ban-overlay';
+        const x=document.createElement('div');x.className='ban-x';x.textContent='✕';
+        ov.appendChild(x);d.appendChild(ov);
+        const nm=document.createElement('div');nm.className='ban-name';nm.textContent=hero;d.appendChild(nm);
+      }
+      bCont.appendChild(d);
+    });
+
+    // PICKS
+    const pCont = document.getElementById('ov'+Cap+'Picks');
+    pCont.innerHTML='';
+    (st.picks[side]||[]).forEach((hero,i)=>{
+      const key=side+'pick'+i;
+      const isActive = ac&&ac.side===side&&ac.type==='pick'&&ac.index===i;
+      const card=document.createElement('div');
+      card.className='pick-card';
+      if(!animatedPicks.has(key)&&hero){
+        card.classList.add('anim');
+        animatedPicks.add(key);
+        playCinematic(hero, side);
+      }
+
+      const frame=document.createElement('div');
+      frame.className='pick-frame '+(hero?side:'empty')+(isActive?' active-slot':'');
+      if(hero){
+        const img=document.createElement('img');img.src=heroImgUrl(hero);img.alt=hero;
+        attachImgFallback(img,hero,120,160);
+        frame.appendChild(img);
+        const role=(HEROES[hero]?.role||'').split('/')[0];
+        const rb=document.createElement('div');rb.className='pick-role-badge';rb.textContent=role;
+        frame.appendChild(rb);
+      } else {
+        const ph=document.createElement('div');ph.className='pick-ph';ph.textContent='+';
+        frame.appendChild(ph);
+      }
+      card.appendChild(frame);
+      const nm=document.createElement('div');nm.className='pick-hero-name';nm.textContent=hero||'';
+      card.appendChild(nm);
+      pCont.appendChild(card);
+    });
+  });
+
+  const total=(st.picks.blue.filter(Boolean).length)+(st.picks.red.filter(Boolean).length);
+  document.getElementById('ovPickCount').textContent=total+' / 10';
+}
+
+
 
 // ── CINEMATIC REVEAL ──────────────────────────────────────────────────────
 const SIDE_COLORS = {
