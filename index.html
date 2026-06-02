@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>MLBB Picks & Bans</title>
+<style>
+  *{margin:0;padding:0;box-sizing:border-box}
+  body{background:#0a0c10;color:#e8eaf0;font-family:'Segoe UI',Arial,sans-serif;min-height:100vh;display:flex;align-items:center;justify-content:center}
+  .wrap{text-align:center;padding:40px 24px}
+  h1{font-size:clamp(22px,4vw,36px);font-weight:800;letter-spacing:3px;text-transform:uppercase;color:#fff;margin-bottom:8px}
+  .sub{font-size:13px;letter-spacing:2px;text-transform:uppercase;color:rgba(255,255,255,0.3);margin-bottom:48px}
+  .cards{display:flex;gap:20px;justify-content:center;flex-wrap:wrap}
+  .card{width:260px;border:1px solid rgba(255,255,255,0.08);border-radius:12px;background:rgba(255,255,255,0.03);padding:28px 24px;text-decoration:none;color:inherit;transition:border-color .2s,background .2s;cursor:pointer}
+  .card:hover{border-color:rgba(255,255,255,0.2);background:rgba(255,255,255,0.06)}
+  .card-icon{font-size:32px;margin-bottom:14px}
+  .card-title{font-size:15px;font-weight:700;letter-spacing:1px;text-transform:uppercase;margin-bottom:8px;color:#fff}
+  .card-desc{font-size:12px;color:rgba(255,255,255,0.45);line-height:1.6}
+  .badge{display:inline-block;margin-top:12px;padding:3px 10px;border-radius:4px;font-size:10px;font-weight:700;letter-spacing:1.5px;text-transform:uppercase}
+  .badge-blue{background:rgba(59,130,246,0.15);color:#60a5fa;border:1px solid rgba(59,130,246,0.3)}
+  .badge-gold{background:rgba(245,158,11,0.15);color:#fbbf24;border:1px solid rgba(245,158,11,0.3)}
+  .divider{width:40px;height:1px;background:rgba(255,255,255,0.08);margin:40px auto}
+  .footer{font-size:11px;color:rgba(255,255,255,0.2);letter-spacing:1px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>MLBB Draft</h1>
+  <div class="sub">Picks &amp; Bans Tool</div>
+  <div class="cards">
+    <a class="card" href="controller.html">
+      <div class="card-icon">🎮</div>
+      <div class="card-title">Controller</div>
+      <div class="card-desc">Select heroes for picks and bans. Open this on the caster machine.</div>
+      <div class="badge badge-gold">Caster view</div>
+    </a>
+    <a class="card" href="overlay.html">
+      <div class="card-icon">📺</div>
+      <div class="card-title">Overlay</div>
+      <div class="card-desc">Add as Browser Source in OBS. Shows the draft in real time.</div>
+      <div class="badge badge-blue">OBS source</div>
+    </a>
+  </div>
+  <div class="divider"></div>
+  <div class="footer">GinoongTinola &nbsp;·&nbsp; MLBB Picks &amp; Bans</div>
+</div>
+</body>
+</html>
