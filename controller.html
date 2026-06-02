@@ -1,0 +1,758 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>MLBB Draft Controller</title>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@300;400;600;700;800;900&family=Orbitron:wght@700;900&family=Rajdhani:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box;margin:0;padding:0;}
+:root{
+  --blue:#0A84FF;--blue2:#3FA0FF;--blue-dim:rgba(10,132,255,0.15);
+  --red:#FF3B3B;--red2:#FF6B6B;--red-dim:rgba(255,59,59,0.15);
+  --gold:#F5C842;--gold-dim:rgba(245,200,66,0.12);
+  --bg:#04080F;--bg2:#06101A;--bg3:#080E1C;--bg4:#0A1424;
+  --panel:rgba(6,12,22,0.95);
+  --border:rgba(60,140,255,0.12);--border2:rgba(60,140,255,0.25);
+  --text:#D8EAFF;--text2:#6A8FAF;--text3:#2A4560;
+  --fhud:'Orbitron',monospace;--fui:'Barlow Condensed',sans-serif;--fname:'Rajdhani',sans-serif;
+  --cyan:#00C8FF;
+}
+html,body{background:var(--bg);color:var(--text);font-family:var(--fui);height:100vh;overflow:hidden;display:flex;flex-direction:column;}
+body::after{content:'';position:fixed;inset:0;pointer-events:none;z-index:9999;
+  background:repeating-linear-gradient(0deg,transparent,transparent 2px,rgba(0,80,160,0.015) 2px,rgba(0,80,160,0.015) 4px);}
+
+/* ── HEADER ── */
+#ctrl-hdr{
+  height:48px;min-height:48px;
+  background:linear-gradient(90deg,var(--bg) 0%,var(--bg3) 50%,var(--bg) 100%);
+  border-bottom:1px solid var(--border2);
+  display:flex;align-items:center;padding:0 12px;gap:10px;
+  position:relative;z-index:10;
+}
+#ctrl-hdr::after{content:'';position:absolute;bottom:0;left:0;right:0;height:1px;
+  background:linear-gradient(90deg,transparent,var(--blue2) 25%,var(--gold) 50%,var(--red2) 75%,transparent);}
+.hdr-logo{font-family:var(--fhud);font-size:11px;font-weight:900;color:var(--gold);letter-spacing:4px;}
+.hdr-live{display:flex;align-items:center;gap:5px;background:rgba(0,220,80,0.08);
+  border:1px solid rgba(0,220,80,0.2);padding:3px 10px;font-family:var(--fhud);
+  font-size:8px;letter-spacing:2px;color:#00DC50;text-transform:uppercase;}
+.hdr-live-dot{width:5px;height:5px;background:#00DC50;border-radius:50%;animation:blink 1.2s infinite;}
+@keyframes blink{0%,100%{opacity:1;}50%{opacity:.2;}}
+.hdr-spacer{flex:1;}
+
+/* score controls */
+.score-ctrl{display:flex;align-items:center;gap:0;background:var(--bg4);border:1px solid var(--border2);}
+.sc-side{display:flex;align-items:center;gap:5px;padding:4px 10px;}
+.sc-side.bl{background:var(--blue-dim);border-right:1px solid var(--border);}
+.sc-side.rd{background:var(--red-dim);border-left:1px solid var(--border);}
+.sc-btn{background:none;border:none;color:var(--text2);cursor:pointer;font-size:14px;padding:0 3px;line-height:1;transition:color .1s;}
+.sc-btn:hover{color:var(--cyan);}
+.sc-num{font-family:var(--fhud);font-size:20px;font-weight:900;min-width:18px;text-align:center;line-height:1;}
+.sc-num.bl{color:var(--blue2);}
+.sc-num.rd{color:var(--red2);}
+.sc-sep{padding:0 6px;font-family:var(--fhud);font-size:8px;color:var(--text3);}
+
+.hdr-btn{background:var(--bg4);border:1px solid var(--border2);color:var(--text2);
+  font-family:var(--fui);font-size:9px;font-weight:700;letter-spacing:1.5px;text-transform:uppercase;
+  padding:5px 12px;cursor:pointer;transition:all .15s;
+  clip-path:polygon(4px 0,100% 0,calc(100% - 4px) 100%,0 100%);}
+.hdr-btn:hover{border-color:var(--cyan);color:var(--cyan);}
+.hdr-btn.danger:hover{border-color:var(--red2);color:var(--red2);}
+
+/* ── MAIN BODY ── */
+#ctrl-body{flex:1;display:grid;grid-template-columns:240px 1fr;min-height:0;overflow:hidden;}
+
+/* ── LEFT PANEL: draft board ── */
+#draft-panel{
+  background:var(--bg3);border-right:1px solid var(--border2);
+  display:flex;flex-direction:column;overflow-y:auto;padding:10px;gap:8px;
+}
+/* Team name inputs */
+.team-row{display:grid;grid-template-columns:1fr;gap:4px;}
+.team-input-group{display:flex;flex-direction:column;gap:2px;}
+.team-name-input{
+  background:none;border:none;border-bottom:1px solid var(--border2);outline:none;
+  font-family:var(--fhud);font-size:13px;font-weight:900;letter-spacing:2px;text-transform:uppercase;
+  padding:4px 0;width:100%;
+}
+.team-name-input.blue{color:var(--blue2);}
+.team-name-input.red{color:var(--red2);}
+.team-note-input{
+  background:none;border:none;border-bottom:1px solid var(--border);outline:none;
+  font-family:var(--fui);font-size:10px;color:var(--text2);padding:2px 0;width:100%;
+}
+.team-note-input::placeholder{color:var(--text3);opacity:.6;}
+
+.match-input{
+  background:none;border:1px solid var(--border);outline:none;
+  font-family:var(--fui);font-size:10px;color:var(--gold);letter-spacing:1px;
+  padding:5px 8px;width:100%;text-align:center;
+}
+.match-input::placeholder{color:var(--text3);font-size:9px;}
+
+/* section labels */
+.section-lbl{font-family:var(--fhud);font-size:7px;font-weight:700;letter-spacing:3px;
+  color:var(--text3);text-transform:uppercase;padding:4px 0 2px;border-bottom:1px solid var(--border);}
+
+/* mini slot grids */
+.mini-bans{display:grid;grid-template-columns:repeat(5,1fr);gap:3px;}
+.mini-picks{display:grid;grid-template-columns:repeat(5,1fr);gap:3px;}
+
+.mini-ban{
+  aspect-ratio:1;position:relative;overflow:hidden;cursor:pointer;
+  border:1px solid var(--border);background:var(--bg4);
+  clip-path:polygon(0 0,calc(100% - 4px) 0,100% 4px,100% 100%,0 100%);
+  transition:border-color .1s;
+}
+.mini-ban:hover{border-color:var(--red2);}
+.mini-ban.blue-ban{border-color:rgba(10,132,255,0.2);}
+.mini-ban.red-ban{border-color:rgba(255,59,59,0.2);}
+.mini-ban.filled img{width:100%;height:100%;object-fit:cover;object-position:top;filter:grayscale(90%) brightness(0.5);}
+.mini-ban.filled::after{content:'✕';position:absolute;inset:0;display:flex;align-items:center;justify-content:center;
+  font-size:14px;color:rgba(255,70,70,0.9);font-weight:900;}
+.mini-ban.empty-slot{opacity:.3;border-style:dashed;}
+.mini-ban.active-slot{border-color:var(--gold)!important;border-style:solid!important;
+  box-shadow:0 0 8px rgba(245,200,66,0.6);animation:pulse 1s infinite;}
+@keyframes pulse{0%,100%{opacity:1;}50%{opacity:.6;}}
+
+.mini-pick{
+  aspect-ratio:0.75;position:relative;overflow:hidden;cursor:pointer;
+  border:1px solid var(--border);background:var(--bg4);
+  transition:border-color .1s;
+}
+.mini-pick.blue-pick{border-top:2px solid var(--blue2);}
+.mini-pick.red-pick{border-top:2px solid var(--red2);}
+.mini-pick:hover{filter:brightness(1.2);}
+.mini-pick.filled img{width:100%;height:100%;object-fit:cover;object-position:top;}
+.mini-pick.empty-slot{opacity:.25;border-style:dashed;}
+.mini-pick.active-slot{border-color:var(--gold)!important;box-shadow:0 0 8px rgba(245,200,66,0.6);animation:pulse 1s infinite;}
+.mini-pick .mini-hero-name{
+  position:absolute;bottom:0;left:0;right:0;
+  background:rgba(0,0,0,0.75);font-size:7px;font-weight:700;letter-spacing:.5px;
+  color:var(--text);text-align:center;padding:2px 1px;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+}
+.mini-rm{position:absolute;top:1px;right:1px;background:rgba(0,0,0,0.75);border:none;
+  color:rgba(255,80,80,.5);font-size:9px;cursor:pointer;padding:0 3px;opacity:0;z-index:5;}
+.mini-pick:hover .mini-rm,.mini-ban:hover .mini-rm{opacity:1;}
+
+/* ── RIGHT PANEL: hero picker ── */
+#picker-panel{
+  display:flex;flex-direction:column;overflow:hidden;background:var(--bg);
+}
+#picker-top{
+  padding:8px 12px;background:var(--bg3);border-bottom:1px solid var(--border2);
+  display:flex;align-items:center;gap:8px;flex-wrap:wrap;
+}
+#slot-indicator{
+  font-family:var(--fhud);font-size:10px;letter-spacing:2px;
+  padding:4px 12px;border:1px solid var(--border2);min-width:200px;
+}
+#slot-indicator.ban-mode{color:var(--red2);border-color:rgba(255,59,59,0.4);background:var(--red-dim);}
+#slot-indicator.pick-mode{color:var(--blue2);border-color:rgba(10,132,255,0.4);background:var(--blue-dim);}
+#slot-indicator.idle{color:var(--text3);border-color:var(--border);}
+
+#search-bar{
+  flex:1;background:var(--bg4);border:1px solid var(--border2);outline:none;
+  font-family:var(--fui);font-size:14px;color:var(--text);padding:5px 12px;min-width:160px;
+}
+#search-bar:focus{border-color:var(--cyan);}
+
+.role-filters{display:flex;gap:3px;flex-wrap:wrap;}
+.rfbtn{
+  background:var(--bg4);border:1px solid var(--border);color:var(--text2);
+  font-family:var(--fui);font-size:8px;font-weight:700;letter-spacing:1.5px;text-transform:uppercase;
+  padding:3px 9px;cursor:pointer;transition:all .1s;
+  clip-path:polygon(3px 0,100% 0,calc(100% - 3px) 100%,0 100%);}
+.rfbtn:hover,.rfbtn.active{border-color:var(--cyan);color:var(--cyan);background:rgba(0,200,255,0.07);}
+
+/* hero grid */
+#hero-grid-wrap{flex:1;overflow-y:auto;padding:10px 12px;}
+#hero-grid{
+  display:grid;
+  grid-template-columns:repeat(auto-fill,minmax(86px,1fr));
+  gap:5px;
+}
+.hcard{
+  background:var(--bg4);border:1px solid var(--border);cursor:pointer;
+  overflow:hidden;transition:all .12s;position:relative;
+  clip-path:polygon(0 0,calc(100% - 5px) 0,100% 5px,100% 100%,5px 100%,0 calc(100% - 5px));
+}
+.hcard:hover{border-color:var(--cyan);transform:translateY(-2px);box-shadow:0 4px 16px rgba(0,200,255,0.15);}
+.hcard.ban-mode:hover{border-color:var(--red2);box-shadow:0 4px 16px rgba(255,59,59,0.2);}
+.hcard.used{opacity:.18;pointer-events:none;}
+.hcard-img{width:100%;height:68px;object-fit:cover;object-position:top;display:block;background:var(--bg3);}
+.hcard-ph{width:100%;height:68px;display:flex;align-items:center;justify-content:center;background:var(--bg3);font-size:20px;opacity:.15;}
+.hcard-info{padding:3px 5px 4px;}
+.hcard-name{font-family:var(--fname);font-size:12px;font-weight:700;color:var(--text);line-height:1.1;}
+.hcard-role{font-size:7px;color:var(--text3);letter-spacing:.5px;}
+
+/* ── CONFIRM MODAL ── */
+.modal{display:none;position:fixed;inset:0;background:rgba(0,0,0,.8);z-index:300;align-items:center;justify-content:center;}
+.modal.open{display:flex;}
+.modal-box{background:var(--panel);border:1px solid var(--border2);padding:20px 24px;width:300px;text-align:center;
+  clip-path:polygon(10px 0,calc(100% - 10px) 0,100% 10px,100% calc(100% - 10px),calc(100% - 10px) 100%,10px 100%,0 calc(100% - 10px),0 10px);}
+.modal-title{font-family:var(--fhud);font-size:13px;font-weight:700;color:var(--text);margin-bottom:6px;}
+.modal-sub{font-size:11px;color:var(--text2);margin-bottom:14px;}
+.modal-btns{display:flex;gap:8px;justify-content:center;}
+.modal-yes{background:rgba(255,59,59,.15);border:1px solid rgba(255,59,59,.4);color:var(--red2);
+  font-family:var(--fui);font-size:9px;letter-spacing:2px;text-transform:uppercase;padding:6px 18px;cursor:pointer;}
+.modal-no{background:var(--bg3);border:1px solid var(--border);color:var(--text2);
+  font-family:var(--fui);font-size:9px;letter-spacing:2px;text-transform:uppercase;padding:6px 18px;cursor:pointer;}
+
+/* scrollbar */
+::-webkit-scrollbar{width:3px;height:3px;}
+::-webkit-scrollbar-track{background:transparent;}
+::-webkit-scrollbar-thumb{background:rgba(0,180,255,0.12);border-radius:2px;}
+
+/* toast */
+#toast{position:fixed;bottom:16px;left:50%;transform:translateX(-50%) translateY(40px);
+  background:var(--bg3);border:1px solid rgba(0,200,255,0.3);color:var(--cyan);
+  font-family:var(--fui);font-size:9px;letter-spacing:2px;text-transform:uppercase;
+  padding:6px 18px;z-index:999;opacity:0;transition:all .25s;}
+#toast.show{opacity:1;transform:translateX(-50%) translateY(0);}
+</style>
+</head>
+<body>
+
+<!-- HEADER -->
+<div id="ctrl-hdr">
+  <div class="hdr-logo">◆ DRAFT CTRL</div>
+  <div class="hdr-live"><div class="hdr-live-dot"></div>LIVE</div>
+  <div class="hdr-spacer"></div>
+  <div class="score-ctrl">
+    <div class="sc-side bl">
+      <button class="sc-btn" id="blueScoreMinus">−</button>
+      <span class="sc-num bl" id="scoreBlue">0</span>
+      <button class="sc-btn" id="blueScorePlus">+</button>
+    </div>
+    <div class="sc-sep">VS</div>
+    <div class="sc-side rd">
+      <button class="sc-btn" id="redScoreMinus">−</button>
+      <span class="sc-num rd" id="scoreRed">0</span>
+      <button class="sc-btn" id="redScorePlus">+</button>
+    </div>
+  </div>
+  <button class="hdr-btn" id="saveBtn">◆ Save</button>
+  <button class="hdr-btn danger" id="resetBtn">↺ New</button>
+</div>
+
+<!-- BODY -->
+<div id="ctrl-body">
+
+  <!-- LEFT: Draft Board -->
+  <div id="draft-panel">
+    <div class="team-input-group">
+      <input class="team-name-input blue" id="blueTeamName" placeholder="BLUE TEAM" value="BLUE SIDE"/>
+      <input class="team-note-input" id="blueNote" placeholder="Team note / faction..."/>
+    </div>
+    <input class="match-input" id="matchInfo" placeholder="Tournament · Stage · Date"/>
+    <div class="team-input-group">
+      <input class="team-name-input red" id="redTeamName" placeholder="RED TEAM" value="RED SIDE"/>
+      <input class="team-note-input" id="redNote" placeholder="Team note / faction..."/>
+    </div>
+
+    <div class="section-lbl">BLUE BANS</div>
+    <div class="mini-bans" id="blueBansGrid"></div>
+    <div class="section-lbl">RED BANS</div>
+    <div class="mini-bans" id="redBansGrid"></div>
+    <div class="section-lbl">BLUE PICKS</div>
+    <div class="mini-picks" id="bluePicksGrid"></div>
+    <div class="section-lbl">RED PICKS</div>
+    <div class="mini-picks" id="redPicksGrid"></div>
+  </div>
+
+  <!-- RIGHT: Hero Picker -->
+  <div id="picker-panel">
+    <div id="picker-top">
+      <div id="slot-indicator" class="idle">← Click a ban / pick slot</div>
+      <input id="search-bar" placeholder="Search hero..." autocomplete="off"/>
+      <div class="role-filters" id="role-filters"></div>
+    </div>
+    <div id="hero-grid-wrap">
+      <div id="hero-grid"></div>
+    </div>
+  </div>
+
+</div>
+
+<!-- Confirm Modal -->
+<div class="modal" id="confirmModal">
+  <div class="modal-box">
+    <div class="modal-title" id="confirmTitle">Confirm</div>
+    <div class="modal-sub" id="confirmSub">Are you sure?</div>
+    <div class="modal-btns">
+      <button class="modal-yes" id="confirmYes">Confirm</button>
+      <button class="modal-no" id="confirmNo">Cancel</button>
+    </div>
+  </div>
+</div>
+<div id="toast"></div>
+
+<script>
+const HEROES = {
+  "Akai":{"role":"Tank/Support","skills":[{"type":"Passive","name":"Tai Chi","desc":"Reduces damage taken when turning, and slows nearby attackers."},{"type":"Skill 1","name":"Headbutt","desc":"Charges forward and stuns the first enemy hit."},{"type":"Skill 2","name":"Body Slam","desc":"Leaps to a location and deals AoE damage on landing."},{"type":"Ultimate","name":"Hurricane Dance","desc":"Spins rapidly, pushing all nearby enemies toward a wall."}]},
+  "Aldous":{"role":"Fighter","skills":[{"type":"Passive","name":"Contract: Transform","desc":"Every kill or assist adds a permanent stack of bonus physical damage."},{"type":"Skill 1","name":"Contract: Soul Steal","desc":"Charges up a devastating punch that deals massive damage."},{"type":"Skill 2","name":"Contract: Explosion","desc":"Creates a shockwave that knocks up and damages nearby enemies."},{"type":"Ultimate","name":"Contract: Chase Fate","desc":"Dashes to any enemy hero anywhere on the map."}]},
+  "Alice":{"role":"Mage/Tank","skills":[{"type":"Passive","name":"Blood Ancestry","desc":"Absorbs blood orbs to permanently increase max HP."},{"type":"Skill 1","name":"Flowing Blood","desc":"Launches a blood ball and can teleport to its location."},{"type":"Skill 2","name":"Blood Awe","desc":"Raises hands to immobilize all nearby enemies."},{"type":"Ultimate","name":"Blood Ode","desc":"Continuously drains HP from all nearby enemies while restoring her own."}]},
+  "Alpha":{"role":"Fighter","skills":[{"type":"Passive","name":"Pursuit","desc":"Beta marks enemies hit by skills, triggering bonus effects on Alpha's follow-up."},{"type":"Skill 1","name":"Rotary Impact","desc":"Launches Beta in a line, knocking back all enemies in its path."},{"type":"Skill 2","name":"Force Swing","desc":"Swings Beta outward, dealing damage in a wide arc."},{"type":"Ultimate","name":"Spear of Alpha","desc":"Channels a massive AoE attack with Beta, dealing heavy damage and CC."}]},
+  "Alucard":{"role":"Fighter/Assassin","skills":[{"type":"Passive","name":"Pursuit","desc":"Consecutive skill hits on the same target grant lifesteal and bonus effects."},{"type":"Skill 1","name":"Groundsplitter","desc":"Leaps forward and slashes, dealing physical damage."},{"type":"Skill 2","name":"Whirling Smash","desc":"Spins and slashes all enemies in the surrounding area."},{"type":"Ultimate","name":"Fission Wave","desc":"Locks onto a nearby enemy hero and unleashes powerful burst damage with lifesteal."}]},
+  "Angela":{"role":"Support","skills":[{"type":"Passive","name":"Smart Heart","desc":"Skill casts stack movement speed for Angela."},{"type":"Skill 1","name":"Love Waves","desc":"Fires a beam that heals allies or damages enemies."},{"type":"Skill 2","name":"Puppet-on-a-String","desc":"Fires a thread that slows, then roots an enemy."},{"type":"Ultimate","name":"Heartguard","desc":"Fuses with a target ally hero, granting them a powerful shield."}]},
+  "Argus":{"role":"Fighter","skills":[{"type":"Passive","name":"Warmonger","desc":"Fills the Warmonger bar with basic attacks, boosting damage at full stacks."},{"type":"Skill 1","name":"Demonic Grip","desc":"Throws a chain that pulls Argus to the target location."},{"type":"Skill 2","name":"Meteoric Sword","desc":"Summons swords that slash in a chosen direction."},{"type":"Ultimate","name":"Eternal Evil","desc":"Becomes temporarily immortal, dealing bonus damage during the duration."}]},
+  "Arlott":{"role":"Fighter/Assassin","skills":[{"type":"Passive","name":"Mark of the Demon","desc":"Basic attacks on marked enemies deal bonus physical damage."},{"type":"Skill 1","name":"Charge","desc":"Dashes forward, marking enemies hit in a cone."},{"type":"Skill 2","name":"Frenzy","desc":"Spins and deals AoE physical damage to nearby enemies."},{"type":"Ultimate","name":"Forsaken Asylum","desc":"Stuns all nearby enemies and deals burst damage in the area."}]},
+  "Atlas":{"role":"Tank/Support","skills":[{"type":"Passive","name":"Frigid Breath","desc":"Leaves a frost trail that slows and eventually freezes enemies."},{"type":"Skill 1","name":"Perfect Match","desc":"Detaches from the Frigid Breath core and dashes toward an enemy."},{"type":"Skill 2","name":"Rolling Snowball","desc":"Rolls a growing ball that collects and carries enemies."},{"type":"Ultimate","name":"Fatal Links","desc":"Chains all nearby enemies together and pulls them into one spot."}]},
+  "Aulus":{"role":"Fighter","skills":[{"type":"Passive","name":"Aulus the Warrior","desc":"Every fifth basic attack triggers a powerful enhanced axe strike."},{"type":"Skill 1","name":"The Way of the Axe","desc":"Charges the axe for an empowered next basic attack."},{"type":"Skill 2","name":"Undying Fury","desc":"Charges forward with the axe, damaging and slowing enemies."},{"type":"Ultimate","name":"By the Axe!","desc":"Greatly boosts attack speed and physical damage for a duration."}]},
+  "Aurora":{"role":"Mage","skills":[{"type":"Passive","name":"Pride of Ice","desc":"Builds frost stacks; full stacks cause the next skill to freeze enemies."},{"type":"Skill 1","name":"Frost Shock","desc":"Fires a frost projectile that damages and slows the target."},{"type":"Skill 2","name":"Bitter Frost","desc":"Launches a wide frost wave that slows all enemies hit."},{"type":"Ultimate","name":"Cold Destruction","desc":"Drops a giant frost ball dealing massive AoE magic damage."}]},
+  "Badang":{"role":"Fighter","skills":[{"type":"Passive","name":"Chivalry Fist","desc":"Every 4th basic attack generates a whirlwind that knocks back nearby enemies."},{"type":"Skill 1","name":"Qigong Fist","desc":"Charges forward and slams enemies into a nearby wall."},{"type":"Skill 2","name":"Fist Wind","desc":"Fires a rapid wind projectile that knocks back the first enemy hit."},{"type":"Ultimate","name":"Fist Crack","desc":"Rapidly unleashes multiple Fist Wind projectiles in a cone."}]},
+  "Balmond":{"role":"Fighter/Tank","skills":[{"type":"Passive","name":"Bloodthirst","desc":"Killing any unit restores a percentage of Balmond's max HP."},{"type":"Skill 1","name":"Soul Lock","desc":"Charges forward to damage and slow enemies in the way."},{"type":"Skill 2","name":"Cyclone Sweep","desc":"Spins rapidly to deal AoE physical damage around him."},{"type":"Ultimate","name":"Lethal Counter","desc":"Deals massive damage scaled by the target's missing HP percentage."}]},
+  "Bane":{"role":"Fighter/Mage","skills":[{"type":"Passive","name":"Rum","desc":"Stores a Rum bottle that empowers the next basic attack with bonus damage."},{"type":"Skill 1","name":"Crab Claw Cannon","desc":"Fires a cannonball in a wide arc for mixed physical and magic damage."},{"type":"Skill 2","name":"Sniper Shot","desc":"Throws a sword at an enemy, slowing them and dealing damage."},{"type":"Ultimate","name":"Deadly Catch","desc":"Summons a giant shark that crashes down on a target area."}]},
+  "Barats":{"role":"Fighter/Tank","skills":[{"type":"Passive","name":"Big Guy","desc":"Each unit kill grows Detona's size and boosts stats permanently in the match."},{"type":"Skill 1","name":"Missile Expert","desc":"Commands Detona to spit a spread of missiles in a direction."},{"type":"Skill 2","name":"Dig In","desc":"Detona charges forward, knocking back all enemies in the path."},{"type":"Ultimate","name":"I'm Gonna Eat You!","desc":"Detona swallows a target hero and launches them in a direction."}]},
+  "Baxia":{"role":"Tank/Support","skills":[{"type":"Passive","name":"Baxia Mark","desc":"Permanently reduces all nearby enemies' shield and HP regen by 50%."},{"type":"Skill 1","name":"Baxia-Shield Unity","desc":"Curls into a shell and rolls forward, knocking back enemies hit."},{"type":"Skill 2","name":"Tortoise's Puissance","desc":"Hurls spinning rings that slow and damage enemies in an area."},{"type":"Ultimate","name":"Baxia's Wake","desc":"Glides across the ground, leaving a burning lava trail that damages enemies."}]},
+  "Beatrix":{"role":"Marksman","skills":[{"type":"Passive","name":"Well-Armed","desc":"Swaps between four unique weapons, each with different attack patterns."},{"type":"Skill 1","name":"Moving Shot","desc":"Performs a weapon-specific move and fires simultaneously."},{"type":"Skill 2","name":"Tactical Reposition","desc":"Reloads and repositions based on the current weapon."},{"type":"Ultimate","name":"Renner the Sniper Rifle","desc":"Equips a powerful sniper rifle to fire a high-damage charged shot."}]},
+  "Belerick":{"role":"Tank/Support","skills":[{"type":"Passive","name":"Nature's Seed","desc":"Every 4 hits on Belerick sprouts a vine that roots a nearby enemy."},{"type":"Skill 1","name":"Ancient Seed","desc":"Throws a seed that slows and eventually stuns the target."},{"type":"Skill 2","name":"Wicked Overgrowth","desc":"Summons thorny brambles in an area, slowing enemies inside."},{"type":"Ultimate","name":"Rattan Strangle","desc":"Releases a ring of rattan that deals continuous AoE damage nearby."}]},
+  "Benedetta":{"role":"Assassin/Fighter","skills":[{"type":"Passive","name":"Elapsed Daytime","desc":"Movement charges shadow energy that is released on basic attacks."},{"type":"Skill 1","name":"Phantom Slash","desc":"Dashes forward, leaving a phantom behind that slashes through enemies."},{"type":"Skill 2","name":"An Eye for an Eye","desc":"Creates a brief shield; if hit, immediately counters with a slash."},{"type":"Ultimate","name":"Alecto: Final Blow","desc":"Charges up briefly, then unleashes a long shadow slash forward."}]},
+  "Brody":{"role":"Marksman","skills":[{"type":"Passive","name":"Abyss Corrosion","desc":"Skills place Abyss marks on enemies; basic attacks detonate them for bonus damage."},{"type":"Skill 1","name":"Abyss Impact","desc":"Fires a slow, high-damage energy projectile in a direction."},{"type":"Skill 2","name":"Corrosive Strike","desc":"Dashes backward and places an Abyss mark on a nearby enemy."},{"type":"Ultimate","name":"Torn-Apart Memory","desc":"Fires a penetrating shot that passes through all marked enemies."}]},
+  "Bruno":{"role":"Marksman","skills":[{"type":"Passive","name":"Mecha Legs","desc":"Critical hits reduce the cooldowns of Bruno's skills."},{"type":"Skill 1","name":"Volley Shot","desc":"Kicks an energy ball that bounces between multiple enemies."},{"type":"Skill 2","name":"Stride Forward","desc":"Dashes quickly to a nearby ally or enemy."},{"type":"Ultimate","name":"Flying Tackle","desc":"Kicks a giant energy ball that stuns the first enemy hit."}]},
+  "Carmilla":{"role":"Support/Tank","skills":[{"type":"Passive","name":"Vampire Pact","desc":"Shares a portion of received damage with a nearby enemy hero."},{"type":"Skill 1","name":"Crimson Bat","desc":"Transforms into bats and dashes to a target location."},{"type":"Skill 2","name":"Blood Mist","desc":"Releases a mist that slows enemies and buffs Carmilla."},{"type":"Ultimate","name":"Lifedrain","desc":"Chains multiple nearby enemy heroes so they all share the same debuffs."}]},
+  "Chang'e":{"role":"Mage","skills":[{"type":"Passive","name":"Trouble-Maker","desc":"Bunny adds extra bonus hits to Chang'e's basic attacks."},{"type":"Skill 1","name":"Crescent Moon","desc":"Throws a crescent that deals damage and empowers Chang'e's next skill."},{"type":"Skill 2","name":"Trouble-Maker","desc":"Dashes in a direction with Bunny at her side."},{"type":"Ultimate","name":"Star Fall","desc":"Continuously rains down star projectiles in a chosen direction."}]},
+  "Cecilion":{"role":"Mage","skills":[{"type":"Passive","name":"Overflowing","desc":"Skill hits build Bat Stacks, permanently increasing max mana and magic damage."},{"type":"Skill 1","name":"Bat Impact","desc":"Launches a bat in a target direction, dealing damage on contact."},{"type":"Skill 2","name":"Sanguine Claws","desc":"Summons claws from the ground that pull all enemies toward the center."},{"type":"Ultimate","name":"Bats Feast","desc":"Swarming bats continuously damage nearby enemies while healing Cecilion."}]},
+  "Chou":{"role":"Fighter/Assassin","skills":[{"type":"Passive","name":"Only Fast","desc":"Every 8th basic attack briefly makes Chou immune and boosts movement speed."},{"type":"Skill 1","name":"Jeet Kune Do","desc":"Dashes forward up to 3 times; the last hit knocks back enemies."},{"type":"Skill 2","name":"Shunpo","desc":"Briefly becomes immune and knocks a nearby enemy airborne."},{"type":"Ultimate","name":"The Way of Dragon","desc":"Kicks a target hero airborne for massive damage and a knockup."}]},
+  "Cici":{"role":"Fighter","skills":[{"type":"Passive","name":"Practice Makes Perfect","desc":"Each skill cast stacks Cici's ribbon power higher."},{"type":"Skill 1","name":"Lollipop Strike","desc":"Dashes forward swinging her ribbon to damage all enemies hit."},{"type":"Skill 2","name":"Ribbon Swirl","desc":"Spins ribbon in an area around her, dealing AoE damage and slowing."},{"type":"Ultimate","name":"Carnivore Sweetie","desc":"Leaps to a location and slams down with massive AoE damage."}]},
+  "Claude":{"role":"Marksman/Support","skills":[{"type":"Passive","name":"Partner in Crime","desc":"Dexter mirrors Claude's position and deals extra hits on enemies."},{"type":"Skill 1","name":"Blazzing Duet","desc":"Both Claude and Dexter rapidly fire at all nearby enemies."},{"type":"Skill 2","name":"Battle Mirror Image","desc":"Throws Dexter to a location; can swap positions with Dexter."},{"type":"Ultimate","name":"Mechanical Universe","desc":"Claude and Dexter spin rapidly, firing bullets at all nearby enemies."}]},
+  "Clint":{"role":"Marksman","skills":[{"type":"Passive","name":"Tactical Grenade","desc":"Every 6th basic attack fires a shrapnel explosion in a cone."},{"type":"Skill 1","name":"Quick Draw","desc":"Dashes backward and fires a powerful shotgun blast forward."},{"type":"Skill 2","name":"Trapping Recoil","desc":"Lays a ground trap that stuns any enemy who steps on it."},{"type":"Ultimate","name":"Heel, Boy!","desc":"Sends the dog charging at a target enemy, dealing damage and a slow."}]},
+  "Cyclops":{"role":"Mage","skills":[{"type":"Passive","name":"Starlit Hourglass","desc":"Landing skills on enemies reduces all of Cyclops' cooldowns."},{"type":"Skill 1","name":"Starshard Slash","desc":"Fires an energy orb that deals damage and can teleport Cyclops."},{"type":"Skill 2","name":"Planets Attack","desc":"Summons orbiting planets that travel toward a target, hitting multiple times."},{"type":"Ultimate","name":"Star Power Lockdown","desc":"Fires a giant energy ball that stuns and deals massive damage to a target."}]},
+  "Diggie":{"role":"Support","skills":[{"type":"Passive","name":"Young Again","desc":"After dying, Diggie becomes an egg and can respawn early if the egg survives."},{"type":"Skill 1","name":"Time Bomb","desc":"Throws a bomb that slows, then detonates on enemies nearby."},{"type":"Skill 2","name":"Reverse Time","desc":"Attaches to a target enemy and teleports them back to their previous location."},{"type":"Ultimate","name":"Time Journey","desc":"Creates a large zone that makes all allies inside immune to all CC."}]},
+  "Dyrroth":{"role":"Fighter","skills":[{"type":"Passive","name":"Prince of the Abyss","desc":"Using skills empowers basic attacks to drain enemy HP."},{"type":"Skill 1","name":"Burst Strike","desc":"Leaps at a target and slashes them, reducing their physical defense."},{"type":"Skill 2","name":"Spectre Step","desc":"Rapidly dashes twice with powerful basic attacks."},{"type":"Ultimate","name":"Abysm Strike","desc":"Slams the ground ahead for massive damage to the first enemy hit."}]},
+  "Edith":{"role":"Tank/Marksman","skills":[{"type":"Passive","name":"Overloaded","desc":"Taking damage builds Overload stacks that empower Edith's basic attacks."},{"type":"Skill 1","name":"Realms of Edelweiss","desc":"Creates a barrier around the mech that pushes back nearby enemies."},{"type":"Skill 2","name":"Edelweiss","desc":"Fires electric orbs that deal AoE magic damage to nearby enemies."},{"type":"Ultimate","name":"For the Triumph","desc":"Edith ejects from the mech and transforms into a flying marksman."}]},
+  "Esmeralda":{"role":"Mage/Tank","skills":[{"type":"Passive","name":"Stardust","desc":"Magic damage received is converted into shields for Esmeralda instead."},{"type":"Skill 1","name":"Frostmoon Shield","desc":"Fires crescent shields that orbit her and damage enemies they touch."},{"type":"Skill 2","name":"Stardust Dance","desc":"Releases a stardust field that slows enemies in a large area."},{"type":"Ultimate","name":"Falling Starmoon","desc":"Teleports onto a target hero to drain their shield and HP."}]},
+  "Estes":{"role":"Support","skills":[{"type":"Passive","name":"Scripture of the Moon Elf","desc":"Building up stacks by casting skills increases Estes' healing power."},{"type":"Skill 1","name":"Moonlight Immersion","desc":"Links to a nearby ally hero to continuously heal them."},{"type":"Skill 2","name":"Domain of Moon Goddess","desc":"Slows all enemies in a large surrounding area."},{"type":"Ultimate","name":"Blessing of Moon Goddess","desc":"Rapidly heals all nearby allied heroes for several seconds."}]},
+  "Fanny":{"role":"Assassin","skills":[{"type":"Passive","name":"Air Superiority","desc":"Gains bonus damage against enemies who were recently airborne."},{"type":"Skill 1","name":"Tornado Strike","desc":"Spins and slashes nearby enemies, generating energy for cables."},{"type":"Skill 2","name":"Steel Cable","desc":"Shoots a cable to latch onto walls or terrain and zip toward them."},{"type":"Ultimate","name":"Cut Throat","desc":"Dashes at high speed to slash a target for massive physical damage."}]},
+  "Faramis":{"role":"Support/Mage","skills":[{"type":"Passive","name":"Vicious Retrieval","desc":"Collecting soul fragments from nearby units reduces allied respawn timers."},{"type":"Skill 1","name":"Shadow Stampede","desc":"Leaves a shadow trail; activating again pulls enemies along the path back."},{"type":"Skill 2","name":"Ghost Bursters","desc":"Launches a ghostly projectile that deals damage in a straight line."},{"type":"Ultimate","name":"Cult Altar","desc":"Creates a sacred altar that revives all dead nearby allies at once."}]},
+  "Franco":{"role":"Tank/Support","skills":[{"type":"Passive","name":"Wasteland Force","desc":"Continuously regenerates HP when out of combat."},{"type":"Skill 1","name":"Iron Hook","desc":"Throws a hook that grabs and pulls the first enemy hit toward Franco."},{"type":"Skill 2","name":"Fury Shock","desc":"Slams the ground to deal damage and slow all nearby enemies."},{"type":"Ultimate","name":"Bloody Hunt","desc":"Suppresses a target hero continuously for several seconds."}]},
+  "Fredrinn":{"role":"Fighter/Tank","skills":[{"type":"Passive","name":"Crystalline Armor","desc":"Damage taken converts into Crystal Energy, powering his ultimate."},{"type":"Skill 1","name":"Piercing Strike","desc":"Thrusts the lance forward, dealing damage and gaining Crystal Energy."},{"type":"Skill 2","name":"Brave Assault","desc":"Leaps onto an enemy, dealing AoE damage on landing."},{"type":"Skill 3","name":"Appraiser's Wrath","desc":"Sweeps the lance in a wide arc, damaging all nearby enemies."},{"type":"Ultimate","name":"Unbreakable","desc":"Detonates all stored Crystal Energy in a massive burst around him."}]},
+  "Freya":{"role":"Fighter","skills":[{"type":"Passive","name":"Power of Einherjar","desc":"Each skill cast charges a Sacred Orb that empowers the next basic attack."},{"type":"Skill 1","name":"Leap of Faith","desc":"Leaps to a location and slams down, knocking nearby enemies airborne."},{"type":"Skill 2","name":"Spirit Combo","desc":"Rapidly attacks all nearby enemies in quick succession."},{"type":"Ultimate","name":"Valkyrie Descent","desc":"Transforms into her Valkyrie form, massively enhancing all skills."}]},
+  "Gatotkaca":{"role":"Tank/Fighter","skills":[{"type":"Passive","name":"Steel Bones","desc":"Converts bonus physical defense into bonus magic attack power."},{"type":"Skill 1","name":"Blast Iron Fist","desc":"Punches the ground to create a shockwave that knocks up enemies."},{"type":"Skill 2","name":"Unbreakable","desc":"Taunts all nearby enemies to force them to attack Gatotkaca."},{"type":"Ultimate","name":"Avatar of the Guardian","desc":"Leaps to anywhere on the map and slows all enemies on landing."}]},
+  "Gloo":{"role":"Tank","skills":[{"type":"Passive","name":"Stick, Stick, Stick!","desc":"Gloo's split parts deal extra damage when recombined with the main body."},{"type":"Skill 1","name":"Pass!","desc":"Fires a slime that splits into multiple smaller slimes on contact."},{"type":"Skill 2","name":"Slam!","desc":"Jumps to the highest-HP ally slime for rapid repositioning."},{"type":"Ultimate","name":"Grab!","desc":"Latches onto a target enemy hero, sticking to them and sharing damage."}]},
+  "Gord":{"role":"Mage","skills":[{"type":"Passive","name":"Mystic Favor","desc":"Hitting the same enemy multiple times with skills deals stacking bonus damage."},{"type":"Skill 1","name":"Mystic Projectile","desc":"Fires an energy ball that immobilizes the first enemy it hits."},{"type":"Skill 2","name":"Mystic Injunction","desc":"Creates a damaging zone that slows enemies inside it."},{"type":"Ultimate","name":"Mystic Gush","desc":"Channels a powerful continuous energy beam in one direction."}]},
+  "Granger":{"role":"Marksman/Assassin","skills":[{"type":"Passive","name":"Caprice","desc":"Every 6th bullet is a critical hit; unused bullets are discarded on reload."},{"type":"Skill 1","name":"Rhapsody","desc":"Fires several empowered bullets forward for high burst damage."},{"type":"Skill 2","name":"Rondo","desc":"Dashes in any direction, castable twice in succession."},{"type":"Ultimate","name":"Death Sonata","desc":"Unsheathes two giant cannons to fire devastating shots in two directions."}]},
+  "Grock":{"role":"Tank/Fighter","skills":[{"type":"Passive","name":"Ancestral Gift","desc":"Gains bonus attack and movement speed when standing near walls."},{"type":"Skill 1","name":"Power of Nature","desc":"Dashes forward holding a shield, knocking back enemies at the end."},{"type":"Skill 2","name":"Guardian's Barrier","desc":"Erects a stone wall at a chosen location to block movement."},{"type":"Ultimate","name":"Wild Charge","desc":"Charges at a wall and creates a massive shockwave on impact."}]},
+  "Guinevere":{"role":"Fighter/Mage","skills":[{"type":"Passive","name":"Magic Thump","desc":"After casting 2 different skills, the next basic attack knocks up enemies."},{"type":"Skill 1","name":"Magic Thump","desc":"Leaps to a target and deals magic damage with a knockback."},{"type":"Skill 2","name":"Spatial Migration","desc":"Teleports to a nearby location, slowing enemies around the destination."},{"type":"Ultimate","name":"Violet Evocation","desc":"Suspends all nearby enemy heroes airborne and deals AoE magic damage."}]},
+  "Gusion":{"role":"Assassin","skills":[{"type":"Passive","name":"Dagger Specialist","desc":"Daggers thrown at enemies can be recalled for a high-damage follow-up."},{"type":"Skill 1","name":"Sword Spike","desc":"Throws daggers at a target; tapping again teleports Gusion to them."},{"type":"Skill 2","name":"Shadowblade Slaughter","desc":"Rapidly flings daggers outward in all directions around him."},{"type":"Ultimate","name":"Incandescence","desc":"Resets all skill cooldowns instantly, enabling a full burst combo repeat."}]},
+  "Hanabi":{"role":"Marksman","skills":[{"type":"Passive","name":"Ninjutsu: Petal Barrage","desc":"At full HP, each basic attack splits into petals to hit several enemies."},{"type":"Skill 1","name":"Ninjutsu: Equinox","desc":"Throws a bomb that creates a wall blocking enemy movement."},{"type":"Skill 2","name":"Ninjutsu: Soul Scroll","desc":"Restores HP and creates a shield when her HP drops low."},{"type":"Ultimate","name":"Forbidden Jutsu: Higanbana","desc":"Fires a flower bomb that bounces to nearby enemies and roots them."}]},
+  "Hanzo":{"role":"Assassin","skills":[{"type":"Passive","name":"Ame no Habakiri","desc":"Absorbs demon souls from kills to fill the gauge powering his skills."},{"type":"Skill 1","name":"Ninjutsu: Demon Feast","desc":"Drains HP from all nearby enemies to restore his own."},{"type":"Skill 2","name":"Ninjutsu: Devastation","desc":"Fires a powerful energy slash in a straight line."},{"type":"Ultimate","name":"Kinjutsu: Pinnacle Ninja","desc":"Separates from his body to fight as an independent spirit form."}]},
+  "Harith":{"role":"Mage/Fighter","skills":[{"type":"Passive","name":"Key Insight","desc":"Enemy skill casts near Harith reduce the cooldown of Synchro Fission."},{"type":"Skill 1","name":"Synchro Fission","desc":"Creates a clone that rushes to merge with Harith, dealing magic burst damage."},{"type":"Skill 2","name":"Chrono Dash","desc":"Dashes and creates a shield; empowers the next basic attack."},{"type":"Ultimate","name":"AoE: Chronobreak","desc":"Stops time for all nearby enemy heroes and deals continuous magic damage."}]},
+  "Harley":{"role":"Mage/Assassin","skills":[{"type":"Passive","name":"Magic Master","desc":"Reduces the magic defense of nearby enemies with each skill hit."},{"type":"Skill 1","name":"Poker Trick","desc":"Throws three magic cards outward in a wide fan."},{"type":"Skill 2","name":"Space Escape","desc":"Teleports to a target location and leaves a portal behind."},{"type":"Ultimate","name":"Deadly Magic","desc":"Surrounds a target with fire rings that deal damage when they collapse."}]},
+  "Hayabusa":{"role":"Assassin","skills":[{"type":"Passive","name":"Ninjutsu: Trace","desc":"Shadow orbs attach to enemies hit, amplifying all of Hayabusa's skill damage."},{"type":"Skill 1","name":"Ninjutsu: Phantom Shuriken","desc":"Throws three shurikens that bounce between nearby enemies."},{"type":"Skill 2","name":"Ninjutsu: Quad Shadow","desc":"Dashes to a shadow clone and fires four clones in different directions."},{"type":"Ultimate","name":"Ougi: Shadow Kill","desc":"Repeatedly slashes a single target at high speed with shadow clones."}]},
+  "Helcurt":{"role":"Assassin","skills":[{"type":"Passive","name":"Dark Night Falls","desc":"Whenever a nearby enemy uses a skill, Helcurt silences them briefly."},{"type":"Skill 1","name":"Deadly Stinger","desc":"Fires poison stingers at a target, dealing damage and slowing them."},{"type":"Skill 2","name":"Shadow Rush","desc":"Dashes rapidly to a target enemy and deals physical damage."},{"type":"Ultimate","name":"Dark Night Falls","desc":"Shrouds the map in darkness, reducing enemy vision while boosting Helcurt."}]},
+  "Hilda":{"role":"Fighter/Tank","skills":[{"type":"Passive","name":"Power of the Wild","desc":"Resting inside a bush rapidly restores Hilda's HP."},{"type":"Skill 1","name":"Combat Ritual","desc":"Dashes forward and releases a burst of energy in the direction traveled."},{"type":"Skill 2","name":"Art of Hunting","desc":"Marks a target hero; the next basic attack on them deals heavy bonus damage."},{"type":"Ultimate","name":"Power of Wildness","desc":"Leaps to a target hero and deals a devastating physical slam."}]},
+  "Hylos":{"role":"Tank/Support","skills":[{"type":"Passive","name":"Law and Order","desc":"Converts a portion of max HP into bonus magic power."},{"type":"Skill 1","name":"Hiss!","desc":"Fires a wide ring forward that roots any enemies it passes through."},{"type":"Skill 2","name":"Glorious Pathway","desc":"Creates a trail on the ground that speeds up allies and slows enemies."},{"type":"Ultimate","name":"Ring of Punishment","desc":"Summons a massive ring that continuously damages enemies inside it."}]},
+  "Irithel":{"role":"Marksman","skills":[{"type":"Passive","name":"Heavy Crossbow","desc":"Every 3rd basic attack fires a bolt that pierces all enemies in a line."},{"type":"Skill 1","name":"Strafe","desc":"Mounts Leo and charges to a location while continuously firing."},{"type":"Skill 2","name":"Force of the Land","desc":"Fires a burst shot that damages and slows enemies in an area."},{"type":"Ultimate","name":"Jupiter's Thunder","desc":"Unleashes a massive spread of bolts in a huge forward cone."}]},
+  "Jawhead":{"role":"Fighter/Tank","skills":[{"type":"Passive","name":"Mecha Suppression","desc":"Basic attacks slow the movement speed of enemies hit."},{"type":"Skill 1","name":"Smart Missiles","desc":"Fires a barrage of homing missiles at all nearby enemies."},{"type":"Skill 2","name":"Ejector","desc":"Grabs and hurls a target ally or enemy in a chosen direction."},{"type":"Ultimate","name":"Unstoppable Charge","desc":"Charges toward a target, dealing damage and knocking aside all in the way."}]},
+  "Johnson":{"role":"Tank/Support","skills":[{"type":"Passive","name":"Electromag Rays","desc":"Basic attacks build stacks; the 5th stack deals bonus electric damage."},{"type":"Skill 1","name":"Steel Sweeper","desc":"Fires a magnetic field that pulls enemies together and shocks them."},{"type":"Skill 2","name":"Rapid Touchdown","desc":"Transforms into a speeding car and accelerates toward enemies."},{"type":"Ultimate","name":"Rapid Touchdown","desc":"Carries an ally passenger to increase crash damage on contact."}]},
+  "Julian":{"role":"Fighter/Mage","skills":[{"type":"Passive","name":"Unending Possession","desc":"Using two different skills in a row grants one free enhanced skill cast."},{"type":"Skill 1","name":"Sword Resonance","desc":"Releases sword energy in a cross pattern, damaging enemies."},{"type":"Skill 2","name":"Scythe Resonance","desc":"Channels scythe energy in an area, dealing damage and slowing enemies."},{"type":"Ultimate","name":"Lance Resonance","desc":"Thrusts a lance forward for heavy physical damage in a line."}]},
+  "Kadita":{"role":"Mage/Assassin","skills":[{"type":"Passive","name":"Ocean Oddity","desc":"After taking damage, Kadita recovers a portion of lost HP over time."},{"type":"Skill 1","name":"Ocean Oddity","desc":"Summons a wave to surf, knocking up all enemies in her path."},{"type":"Skill 2","name":"Breath of the Ocean","desc":"Creates erupting water pillars that knock up nearby enemies."},{"type":"Ultimate","name":"Rough Waves","desc":"Plunges into the ocean and crashes back down with a massive AoE wave."}]},
+  "Kagura":{"role":"Mage","skills":[{"type":"Passive","name":"Yin Yang Overturn","desc":"Separating or closing with the umbrella triggers completely different effects."},{"type":"Skill 1","name":"Seimei Umbrella Open","desc":"Throws umbrella forward; pressing again teleports Kagura to it."},{"type":"Skill 2","name":"Rasho Umbrella Flee","desc":"Removes CC, dashes to a location, and triggers umbrella effects."},{"type":"Ultimate","name":"Yin Yang Overturn","desc":"Deals AoE magic damage and pulls enemies in with a tornado."}]},
+  "Karrie":{"role":"Marksman","skills":[{"type":"Passive","name":"Lightwheel Mark","desc":"Hitting the same enemy 5 times deals true damage based on their max HP."},{"type":"Skill 1","name":"Spinning Light Wheel","desc":"Throws a wheel that bounces between nearby enemies."},{"type":"Skill 2","name":"Phantom Step","desc":"Dashes in a direction and fires a lightwheel at the nearest enemy."},{"type":"Ultimate","name":"Speedy Lightwheel","desc":"Rapidly fires lightwheels at all nearby enemies for several seconds."}]},
+  "Karina":{"role":"Assassin/Mage","skills":[{"type":"Passive","name":"Combo Hit","desc":"Every 2nd skill hit on the same target triggers bonus magic damage."},{"type":"Skill 1","name":"Dance of Blades","desc":"Enters a briefly immune phase before dashing to attack an enemy."},{"type":"Skill 2","name":"Dance of Death","desc":"Swings dual blades in a circle, dealing magic damage to nearby enemies."},{"type":"Ultimate","name":"Death Sentence","desc":"Lunges at a target to deal lethal damage; resets if they die shortly after."}]},
+  "Khaleed":{"role":"Fighter","skills":[{"type":"Passive","name":"Sand Walk","desc":"Gliding on sand increases speed and builds stacks that buff his skills."},{"type":"Skill 1","name":"Desert Tornado","desc":"Performs spinning slashes that cut through enemies in a line."},{"type":"Skill 2","name":"Quicksand Guard","desc":"Summons a quicksand shield that absorbs damage and regenerates HP."},{"type":"Ultimate","name":"Raging Sandstorm","desc":"Calls down a massive sandstorm that deals damage and knocks up enemies."}]},
+  "Khufra":{"role":"Tank","skills":[{"type":"Passive","name":"Spell Curse","desc":"Every few seconds, the next basic attack wraps the target in bandages."},{"type":"Skill 1","name":"Tyrant's Rage","desc":"Dashes forward and slams nearby enemies into walls."},{"type":"Skill 2","name":"Bouncing Ball","desc":"Curls into a bouncing ball that blocks enemy dashes and knocks them up."},{"type":"Ultimate","name":"Tyrant's Revenge","desc":"Spins and flings bandages that pull all nearby enemies toward Khufra."}]},
+  "Kimmy":{"role":"Marksman/Mage","skills":[{"type":"Passive","name":"Chemical Refinement","desc":"Basic attacks become a continuous energy spray instead of individual shots."},{"type":"Skill 1","name":"Energy Transformation","desc":"Fires a chemical shell that deals AoE mixed damage."},{"type":"Skill 2","name":"Shield Recharge","desc":"Moves freely while spraying a continuous stream of energy at enemies."},{"type":"Ultimate","name":"Maximum Charge","desc":"Fires an enormous chemical bomb in a straight line."}]},
+  "Lapu-Lapu":{"role":"Fighter","skills":[{"type":"Passive","name":"Homeland Defender","desc":"Skill casts build bravery stacks that boost his skills further."},{"type":"Skill 1","name":"Land of the Morning","desc":"Slashes in a wide arc; can cast again for a powerful charge attack."},{"type":"Skill 2","name":"Path of Light","desc":"Leaps to a target spot and slows enemies on landing."},{"type":"Ultimate","name":"Tayo Na!","desc":"Merges his two blades into one great sword, empowering all skills."}]},
+  "Lancelot":{"role":"Assassin","skills":[{"type":"Passive","name":"Soul Cutter","desc":"Casting 3 different skills grants a brief period of damage immunity."},{"type":"Skill 1","name":"Puncture","desc":"Dashes to an enemy and stabs them, applying a slow."},{"type":"Skill 2","name":"Thorned Rose","desc":"Performs a targeted slash that deals AoE damage in the area."},{"type":"Ultimate","name":"Phantom Execution","desc":"Rapidly slashes all nearby enemies in a large AoE while immune to damage."}]},
+  "Layla":{"role":"Marksman","skills":[{"type":"Passive","name":"Malefic Gun","desc":"Each enemy kill permanently increases Layla's basic attack range."},{"type":"Skill 1","name":"Malefic Bomb","desc":"Fires an energy ball that explodes on the first enemy it hits."},{"type":"Skill 2","name":"Destruction Rush","desc":"Channels rapid burst fire at a target enemy."},{"type":"Ultimate","name":"Destruction Rush","desc":"Fires a massive energy laser in a straight line across the entire map."}]},
+  "Leomord":{"role":"Fighter","skills":[{"type":"Passive","name":"Momentum","desc":"Building basic attack momentum empowers the next skill cast."},{"type":"Skill 1","name":"Decimation Assault","desc":"Dashes forward and delivers a powerful physical slash."},{"type":"Skill 2","name":"Phantom Steed","desc":"Lashes out with a whip attack in a cone that slows enemies."},{"type":"Ultimate","name":"Phantom Steed","desc":"Mounts Barbiel the horse, dramatically increasing speed and AoE attack power."}]},
+  "Lesley":{"role":"Marksman/Assassin","skills":[{"type":"Passive","name":"Master Sniper","desc":"Not taking damage briefly empowers the next basic attack into a long-range crit."},{"type":"Skill 1","name":"Tactical Grenade","desc":"Throws a grenade that explodes and blasts Lesley backward."},{"type":"Skill 2","name":"Tactical Punish","desc":"Briefly enters stealth to dramatically increase attack damage and range."},{"type":"Ultimate","name":"Ultimate Snipe","desc":"Locks onto a target hero anywhere on the map and fires 4 sniper shots."}]},
+  "Ling":{"role":"Assassin","skills":[{"type":"Passive","name":"Cloud Walker","desc":"Can walk on walls; wall-running basic attacks generate Lightness energy."},{"type":"Skill 1","name":"Finch Poise","desc":"Leaps between walls, slashing all enemies along the path."},{"type":"Skill 2","name":"Defiant Sword","desc":"Launches an energy sword beam that deals damage on contact."},{"type":"Ultimate","name":"Tempest of Blades","desc":"Leaps to an area and becomes immune, summoning swords that damage enemies."}]},
+  "Lolita":{"role":"Tank/Support","skills":[{"type":"Passive","name":"Noumenon Energy Core","desc":"Basic attacks build stacks; full stacks deal bonus magic damage."},{"type":"Skill 1","name":"Charge!","desc":"Dashes forward and stuns the first enemy hit."},{"type":"Skill 2","name":"Guardian's Bulwark","desc":"Raises the hammer to completely block all incoming projectiles."},{"type":"Ultimate","name":"Noumenon Blast","desc":"Releases absorbed energy in a massive magical AoE blast."}]},
+  "Lunox":{"role":"Mage","skills":[{"type":"Passive","name":"Dreamland Twist","desc":"Alternates between Order and Chaos modes with each skill used."},{"type":"Skill 1","name":"Starlight Pulse","desc":"In Order mode: pulses light that heals Lunox and damages nearby enemies."},{"type":"Skill 2","name":"Chaos Assault","desc":"In Chaos mode: fires multiple chaos bolts at a target."},{"type":"Ultimate","name":"Brilliance / Darkening","desc":"Toggles between Order (invincible healing form) and Chaos (all-out attack form)."}]},
+  "Luo Yi":{"role":"Mage/Support","skills":[{"type":"Passive","name":"Duality","desc":"Enemies marked with both Yin and Yang take AoE damage when they meet."},{"type":"Skill 1","name":"Dispersion","desc":"Fires Yin or Yang orbs that mark enemies and deal magic damage."},{"type":"Skill 2","name":"Rotation","desc":"Creates a spinning Taichi field that continuously damages and slows inside it."},{"type":"Ultimate","name":"Transport","desc":"Teleports all nearby allied heroes to any chosen allied hero's position."}]},
+  "Lylia":{"role":"Mage","skills":[{"type":"Passive","name":"Angry Gloom","desc":"Gloom collects energy that enhances Lylia's next skill."},{"type":"Skill 1","name":"Angry Gloom","desc":"Commands Gloom to stomp a nearby enemy for magic damage."},{"type":"Skill 2","name":"Black Shoes","desc":"Drops explosive shoes that deal AoE magic damage."},{"type":"Ultimate","name":"Blackboard Graffiti","desc":"Rewinds to her position and HP state from 4 seconds ago."}]},
+  "Martis":{"role":"Fighter","skills":[{"type":"Passive","name":"Ashura's Wrath","desc":"Reduces the duration of all crowd control effects applied to Martis."},{"type":"Skill 1","name":"Ashura Aura","desc":"Spins and pulls all nearby enemies toward him."},{"type":"Skill 2","name":"Mortal Coil","desc":"Dashes forward and slashes; can be cast multiple times in quick succession."},{"type":"Ultimate","name":"Decimation","desc":"Throws a target enemy, dealing damage; kills with this reset the cooldown."}]},
+  "Masha":{"role":"Fighter/Tank","skills":[{"type":"Passive","name":"Ancient Strength","desc":"Has three separate HP bars; losing each one grants a unique bonus stat."},{"type":"Skill 1","name":"Wild Power","desc":"Greatly increases attack speed for a short duration."},{"type":"Skill 2","name":"Wolf Steps","desc":"Dashes forward to attack, consuming one HP bar in the process."},{"type":"Ultimate","name":"Life Recovery","desc":"Charges an enemy tower and destroys its shield, silencing it temporarily."}]},
+  "Mathilda":{"role":"Support/Assassin","skills":[{"type":"Passive","name":"Ancestral Guidance","desc":"Moving charges spirit energy that amplifies the next skill cast."},{"type":"Skill 1","name":"Guiding Wind","desc":"Dashes and leaves wisp plants that slow and damage enemies."},{"type":"Skill 2","name":"Circling Eagle","desc":"Links to an allied hero, sharing movement speed with them."},{"type":"Ultimate","name":"Guiding Wind","desc":"Charges at an enemy hero while the linked ally launches with her for a stun."}]},
+  "Melissa":{"role":"Marksman/Mage","skills":[{"type":"Passive","name":"Doll Shatter","desc":"Killing enemies near Muddles temporarily boosts Melissa's magic attack."},{"type":"Skill 1","name":"Muddles on the Move","desc":"Throws Muddles forward to attack nearby enemies."},{"type":"Skill 2","name":"Go, Muddles!","desc":"Commands Muddles to attach to a target hero and stun them."},{"type":"Ultimate","name":"Hassle-Free Zone","desc":"Creates a circular boundary that blocks enemies from entering."}]},
+  "Minotaur":{"role":"Tank/Support","skills":[{"type":"Passive","name":"Rage Mode","desc":"Builds rage during combat; full rage activates Rage Mode with enhanced skills."},{"type":"Skill 1","name":"Despair Stomp","desc":"Stomps the ground, dealing AoE damage and slowing nearby enemies."},{"type":"Skill 2","name":"Motivation Roar","desc":"Roars powerfully to heal Minotaur and all nearby allies."},{"type":"Ultimate","name":"Minoan Fury","desc":"Spins to create a massive whirlpool that knocks up all nearby enemies."}]},
+  "Minsitthar":{"role":"Fighter/Tank","skills":[{"type":"Passive","name":"King's Calling","desc":"Basic attacks slow enemies and place marks for bonus damage."},{"type":"Skill 1","name":"Spear of Glory","desc":"Throws the spear forward and pulls the first enemy hit back toward him."},{"type":"Skill 2","name":"Shield Assault","desc":"Charges forward with a shield, damaging and slowing enemies hit."},{"type":"Ultimate","name":"King's Calling","desc":"Creates a royal domain that summons guards and prevents all dashes inside."}]},
+  "Moskov":{"role":"Marksman","skills":[{"type":"Passive","name":"Spear of Quiescence","desc":"Hitting an enemy near a wall pins them to the wall briefly."},{"type":"Skill 1","name":"Abyss Walker","desc":"Teleports behind a target and reduces their physical defense."},{"type":"Skill 2","name":"Spear of Misery","desc":"Thrusts a spear in a line, piercing through all enemies hit."},{"type":"Ultimate","name":"Spear of Destruction","desc":"Hurls a giant spear across the entire map, damaging all enemies in its path."}]},
+  "Nana":{"role":"Mage/Support","skills":[{"type":"Passive","name":"Molina's Gift","desc":"After dying, Nana transforms into Molina the cat with a second chance."},{"type":"Skill 1","name":"Magic Boomerang","desc":"Throws a boomerang that damages and slows all enemies it passes through."},{"type":"Skill 2","name":"Molina Smooch","desc":"Fires a magic projectile that transforms the first hero hit into a cat."},{"type":"Ultimate","name":"Molina Blitz","desc":"Sends Molina charging through enemies multiple times for magic damage."}]},
+  "Natalia":{"role":"Assassin/Support","skills":[{"type":"Passive","name":"Assassin Instinct","desc":"Standing in a bush grants stealth and empowers the next attack."},{"type":"Skill 1","name":"Claw Dash","desc":"Dashes at a target and deals damage; resets on kill."},{"type":"Skill 2","name":"Smoke Bomb","desc":"Creates a smoke cloud that makes Natalia immune to all basic attacks."},{"type":"Ultimate","name":"The Hunt","desc":"Marks and silences a target hero while becoming fully invisible."}]},
+  "Natan":{"role":"Marksman/Mage","skills":[{"type":"Passive","name":"Infinite Force","desc":"Skills add entropy marks; full marks trigger Entropy Shift for amplified effects."},{"type":"Skill 1","name":"Superposition","desc":"Fires an energy ball forward; tapping again reverses it back."},{"type":"Skill 2","name":"Interference","desc":"Deploys a mini Natan clone that mirrors all his actions."},{"type":"Ultimate","name":"Entropy Irregularity","desc":"Creates a black hole at a location that pulls and damages nearby enemies."}]},
+  "Novaria":{"role":"Mage","skills":[{"type":"Passive","name":"Arcane Dominance","desc":"Killing enemies with skills temporarily grants bonus spell vamp."},{"type":"Skill 1","name":"Astral Recall","desc":"Summons magical orbs that orbit her and explode when flung at enemies."},{"type":"Skill 2","name":"Icicle Blade","desc":"Fires sharp ice shards in a line that pass through all enemies."},{"type":"Ultimate","name":"Aurora Blast","desc":"Freezes and then detonates all orbs for a devastating magic burst."}]},
+  "Odette":{"role":"Mage","skills":[{"type":"Passive","name":"Lakeshore Ambience","desc":"Casting a skill summons a bouncing light ball that deals extra damage."},{"type":"Skill 1","name":"Avian Authority","desc":"Fires a series of energy pulses at a target, dealing multiple hits."},{"type":"Skill 2","name":"Blue Nova","desc":"Releases orbs that slow and then freeze nearby enemies."},{"type":"Ultimate","name":"Swan Song","desc":"Channels a magical field that pulses with damage and knockback nearby."}]},
+  "Paquito":{"role":"Fighter","skills":[{"type":"Passive","name":"Champ Stance","desc":"Every 4th skill use enters Champ Stance, powering up the next skill."},{"type":"Skill 1","name":"Heavy Left Punch","desc":"Dashes forward and punches, dealing damage and slowing the target."},{"type":"Skill 2","name":"Jab","desc":"Quickly jabs in a direction to deal AoE damage to enemies nearby."},{"type":"Ultimate","name":"Knockout Strike","desc":"Charges up a powerful punch that knocks back all enemies hit."}]},
+  "Pharsa":{"role":"Mage","skills":[{"type":"Passive","name":"Spiritual Unity","desc":"Verri attacks and marks nearby enemies, amplifying Pharsa's skill damage."},{"type":"Skill 1","name":"Energy Impact","desc":"Releases a wave of energy forward, dealing magic damage in a line."},{"type":"Skill 2","name":"Wings by Wings","desc":"Transforms into a bird to fly freely and reposition anywhere."},{"type":"Ultimate","name":"Feathered Air Strike","desc":"Drops continuous magical bombs on a large target area."}]},
+  "Phoveus":{"role":"Fighter/Tank","skills":[{"type":"Passive","name":"Mahoraga's Grasp","desc":"Every time a nearby enemy uses a dash skill, Phoveus gains a stack and speed."},{"type":"Skill 1","name":"Demonic Force","desc":"Commands Mahoraga to stomp a nearby area, dealing AoE damage."},{"type":"Skill 2","name":"Malefic Terror","desc":"Spins and deals AoE damage, building passive stacks."},{"type":"Ultimate","name":"Demonic Calling","desc":"Leaps directly to the most recently dashing enemy hero nearby."}]},
+  "Popol and Kupa":{"role":"Marksman/Support","skills":[{"type":"Passive","name":"We Are Angry!","desc":"Kupa enters an enraged state whenever Popol's HP drops critically low."},{"type":"Skill 1","name":"Kupa, Help!","desc":"Kupa pounces at a target enemy to bite and slow them."},{"type":"Skill 2","name":"Popol's Surprise","desc":"Places a hidden ground trap that roots any enemy who triggers it."},{"type":"Ultimate","name":"Howl, Kupa!","desc":"Kupa howls to summon wolf reinforcements that surround and slow a target area."}]},
+  "Rafaela":{"role":"Support","skills":[{"type":"Passive","name":"Holy Healing","desc":"Casting any skill briefly increases Rafaela's movement speed."},{"type":"Skill 1","name":"Holy Healing","desc":"Heals a chosen ally hero and Rafaela herself."},{"type":"Skill 2","name":"Holy Bolt","desc":"Fires a holy projectile that deals damage and slows the target."},{"type":"Ultimate","name":"Holy Baptism","desc":"Sends a wave of holy light forward to stun all enemies hit."}]},
+  "Roger":{"role":"Fighter/Marksman","skills":[{"type":"Passive","name":"Full Moon Curse","desc":"Transforms between human form and werewolf form through skill use."},{"type":"Skill 1","name":"Open Fire / Lycan Pounce","desc":"Human: fires a slowing shot. Werewolf: pounces at a target enemy."},{"type":"Skill 2","name":"Spiral Impact / Wolf Claw","desc":"Human: spins for AoE damage. Werewolf: slashes to slow an enemy."},{"type":"Ultimate","name":"Full Moon Curse","desc":"Transforms into a werewolf with high movement speed to chase a target."}]},
+  "Ruby":{"role":"Fighter/Tank","skills":[{"type":"Passive","name":"Let's Dance!","desc":"Skills grant lifesteal and extend the range of Ruby's next basic attack."},{"type":"Skill 1","name":"Be Good!","desc":"Spins her scythe in an area, dealing damage and slowing enemies."},{"type":"Skill 2","name":"Don't Run, Wolf King!","desc":"Swings and dashes forward, pulling all nearby enemies toward her."},{"type":"Ultimate","name":"I'm Offended!","desc":"Repeatedly pulls all nearby enemies to her center, dealing damage."}]},
+  "Saber":{"role":"Assassin","skills":[{"type":"Passive","name":"Enemy's Bane","desc":"Each hit on an enemy stacks a reduction in their physical defense."},{"type":"Skill 1","name":"Orbiting Sword","desc":"Launches swords that orbit Saber and damage enemies they pass through."},{"type":"Skill 2","name":"Charge","desc":"Dashes to a chosen location, damaging enemies in the way."},{"type":"Ultimate","name":"Triple Sweep","desc":"Leaps onto a target and slashes them three times in rapid succession."}]},
+  "Selena":{"role":"Assassin/Mage","skills":[{"type":"Passive","name":"Symbiosis","desc":"Switches between Elven and Abyssal forms, each with unique skills."},{"type":"Skill 1","name":"Abyssal Trap / Soul Eater","desc":"Abyssal form: lays an invisible stun trap. Elven form: transforms."},{"type":"Skill 2","name":"Abyssal Arrow / Garotte","desc":"Abyssal: fires a global arrow activating all traps. Elven: slashes nearby enemies."},{"type":"Ultimate","name":"Primal Darkness","desc":"Switches to Abyssal form and immediately fires a long-range stun arrow."}]},
+  "Silvanna":{"role":"Fighter/Mage","skills":[{"type":"Passive","name":"Knightess' Resolve","desc":"Skill damage marks enemies; basic attacks on marks deal bonus magic damage."},{"type":"Skill 1","name":"Cometic Lance","desc":"Charges the lance and leaps forward to damage and slow the target."},{"type":"Skill 2","name":"Spiral Strangling","desc":"Spins the lance around her to deal multiple hits of magic damage nearby."},{"type":"Ultimate","name":"Imperial Justice","desc":"Creates a ring of light that traps all enemies inside and blocks escape."}]},
+  "Sora":{"role":"Fighter/Tank","skills":[{"type":"Passive","name":"Thunder Conductor","desc":"Form switches restore energy; each form has distinct basic attack behavior."},{"type":"Skill 1","name":"Thunderclap","desc":"Thunder Form: dashes and zaps nearby enemies with lightning."},{"type":"Skill 2","name":"Tower Slam","desc":"Turret Form: slams the ground for AoE damage based on max HP."},{"type":"Skill 3","name":"Lightning Field","desc":"Thunder Form: creates an electrified zone that continuously damages enemies."},{"type":"Ultimate","name":"Overcharge / Siege Protocol","desc":"Switches between Thunder and Turret forms with an enhanced next skill."}]},
+  "Sun":{"role":"Fighter","skills":[{"type":"Passive","name":"Simian God","desc":"Enemies cannot tell Sun apart from his clones, causing attacks to spread."},{"type":"Skill 1","name":"Endless Variety","desc":"Dashes forward and places a clone at the destination."},{"type":"Skill 2","name":"Magic Specter","desc":"Summons a powerful clone with boosted stats to assist in battle."},{"type":"Ultimate","name":"Instantaneous Move","desc":"Rapidly spawns multiple clones and temporarily boosts all of their stats."}]},
+  "Terizla":{"role":"Fighter/Tank","skills":[{"type":"Passive","name":"Body of Smith","desc":"Excess physical defense converts into bonus magic defense and damage."},{"type":"Skill 1","name":"Revenge Strike","desc":"Swings the hammer in a wide area; deals more damage the lower his HP is."},{"type":"Skill 2","name":"Execution Strike","desc":"Smashes the ground forward, dealing damage and slowing enemies hit."},{"type":"Ultimate","name":"Penalty Zone","desc":"Slams down a shackle zone that roots all enemies to their current position."}]},
+  "Thamuz":{"role":"Fighter/Tank","skills":[{"type":"Passive","name":"Grand Lord Lava","desc":"Lava scythes burn enemies over time, dealing continuous magic damage."},{"type":"Skill 1","name":"Cauterant Inferno","desc":"Hurls lava scythes forward that burn and slow enemies in a line."},{"type":"Skill 2","name":"Chasm Trample","desc":"Stomps forward to damage and slow nearby enemies."},{"type":"Ultimate","name":"Lava Tsunami","desc":"Douses himself in lava to regenerate HP and greatly empower lava skills."}]},
+  "Tigreal":{"role":"Tank/Support","skills":[{"type":"Passive","name":"Fearless","desc":"Absorbing consecutive attacks builds a shield that blocks a burst of damage."},{"type":"Skill 1","name":"Attack Wave","desc":"Fires a shockwave forward that pushes and damages enemies."},{"type":"Skill 2","name":"Sacred Hammer","desc":"Charges forward and swings all hit enemies behind him."},{"type":"Ultimate","name":"Implosion","desc":"Drives his sword down to pull all nearby enemies toward him and stun them."}]},
+  "Uranus":{"role":"Tank","skills":[{"type":"Passive","name":"Radiance","desc":"Skills and basic attacks build energy rings that absorb incoming damage."},{"type":"Skill 1","name":"Ionic Edge","desc":"Releases rotating energy blades that slow and damage nearby enemies."},{"type":"Skill 2","name":"Transcendent Ward","desc":"Releases energy to push back nearby enemies and generate a personal shield."},{"type":"Ultimate","name":"Consecration","desc":"Enters an overcharged state to massively boost speed and HP regeneration."}]},
+  "Vale":{"role":"Mage","skills":[{"type":"Passive","name":"Windtalk","desc":"Each hero kill upgrades one of Vale's three skills to an enhanced version."},{"type":"Skill 1","name":"Windblow","desc":"Fires a gust of wind that knocks up and damages enemies hit."},{"type":"Skill 2","name":"Wind Blade","desc":"Summons converging wind blades that deal damage and slow."},{"type":"Ultimate","name":"Tornado","desc":"Summons a massive tornado at a target location to knock up all enemies."}]},
+  "Valentina":{"role":"Mage/Support","skills":[{"type":"Passive","name":"I Am You","desc":"Damaging enemies with skills marks them and restores her mana."},{"type":"Skill 1","name":"Shadow Strike","desc":"Fires a magic shadow wave forward that damages enemies."},{"type":"Skill 2","name":"Arcane Shade","desc":"Dashes quickly in a direction and fires a magic blast."},{"type":"Ultimate","name":"I Am You","desc":"Copies the ultimate skill of a targeted enemy hero and uses it herself."}]},
+  "Valir":{"role":"Mage/Support","skills":[{"type":"Passive","name":"Ashing","desc":"Hitting an enemy 3 times applies Burning, doubling the next skill's damage."},{"type":"Skill 1","name":"Burst Fireball","desc":"Launches a fireball that bounces around and ignites all enemies it hits."},{"type":"Skill 2","name":"Searing Torrent","desc":"Releases a fiery torrent that pushes all enemies back."},{"type":"Ultimate","name":"Vengeance Flame","desc":"Breaks free of all CC and becomes immune while unleashing fire around him."}]},
+  "Vexana":{"role":"Mage","skills":[{"type":"Passive","name":"Necromancy Spell","desc":"Heroes killed by Vexana rise as powerful undead knights to fight for her."},{"type":"Skill 1","name":"Charmed Specter","desc":"Fires a homing specter that detonates on contact with an enemy hero."},{"type":"Skill 2","name":"Cursed Oath","desc":"Places a time bomb on an enemy that explodes after a short delay."},{"type":"Ultimate","name":"Eternal Guard","desc":"Summons a phantom knight that grabs and drags a target hero toward it."}]},
+  "Wanwan":{"role":"Marksman","skills":[{"type":"Passive","name":"Needles in Flowers","desc":"Hitting all 4 weak points on an enemy removes their CC and boosts her attack speed."},{"type":"Skill 1","name":"Swallow's Path","desc":"Throws darts outward in multiple directions that bounce back with bonus damage."},{"type":"Skill 2","name":"Tiger Pace","desc":"Leaps in any direction for rapid repositioning."},{"type":"Ultimate","name":"Crossbow of Tang","desc":"Fires rapid bolts continuously at the lowest HP enemy in range."}]},
+  "X.Borg":{"role":"Fighter","skills":[{"type":"Passive","name":"Last Insanity","desc":"When the Fire Set breaks, X.Borg ejects and can grab a new one from the ground."},{"type":"Skill 1","name":"Fire Missile Barrage","desc":"Fires a spread of fire missiles in a forward cone."},{"type":"Skill 2","name":"Firaga Armor","desc":"Shoots both arms forward to pull enemies toward him."},{"type":"Ultimate","name":"Total Destruction","desc":"Self-ignites and explodes, dealing massive AoE damage to all nearby enemies."}]},
+  "Xavier":{"role":"Mage","skills":[{"type":"Passive","name":"Transcendence","desc":"Each skill cast charges energy; at max energy, all skills become enhanced."},{"type":"Skill 1","name":"Infinite Extension","desc":"Fires a magic bolt that creates a detonating field at its destination."},{"type":"Skill 2","name":"Mystic Field","desc":"Erects a mystical wall that slows and damages any enemy passing through."},{"type":"Ultimate","name":"Dawning Light","desc":"Fires a massive magic beam across the entire map damaging all enemies hit."}]},
+  "Yi Sun-shin":{"role":"Marksman/Assassin","skills":[{"type":"Passive","name":"Heavenly Vow","desc":"Switches between close-range sword and long-range bow attack modes."},{"type":"Skill 1","name":"One Flash","desc":"Sword: wide sweeping slash. Bow: fires multiple arrows in a cone."},{"type":"Skill 2","name":"Mountain Shocker","desc":"The turtle ship fires a cannon at a target area for AoE damage."},{"type":"Ultimate","name":"Mountain Shocker","desc":"Fires cannon shots at all enemy heroes detected anywhere on the map."}]},
+  "Yin":{"role":"Fighter","skills":[{"type":"Passive","name":"Lieh's Talisman","desc":"Casting two different skills in sequence buffs the next skill cast."},{"type":"Skill 1","name":"Charged Punch","desc":"Charges forward and delivers a physical punch to all enemies in the way."},{"type":"Skill 2","name":"Instant Blast","desc":"Releases a shockwave that knocks back and damages enemies in an arc."},{"type":"Ultimate","name":"My Turn","desc":"Pulls a chosen enemy hero into an isolated dimension for a 1v1 duel."}]},
+  "Yu Zhong":{"role":"Fighter","skills":[{"type":"Passive","name":"Cursing Touch","desc":"Skills leave dragon souls on enemies that burst for bonus magic damage."},{"type":"Skill 1","name":"Dragon Tail","desc":"Swings the black dragon cloak forward, dealing physical damage in an arc."},{"type":"Skill 2","name":"Soul Grip","desc":"Draws nearby enemies in and absorbs their energy to restore HP."},{"type":"Skill 3","name":"Crescent Moon","desc":"Spins outward to deal AoE damage and collect dragon soul marks."},{"type":"Ultimate","name":"Black Dragon Form","desc":"Transforms into a massive black dragon with greatly enhanced abilities."}]},
+  "Yve":{"role":"Mage","skills":[{"type":"Passive","name":"Galactic Power","desc":"Landing skills on enemies builds Galactic Power stacks, boosting magic damage."},{"type":"Skill 1","name":"Void Blast","desc":"Fires an energy ball at a target area for AoE magic damage."},{"type":"Skill 2","name":"Space Escape","desc":"Creates a gravity field that slows and draws in nearby enemies."},{"type":"Ultimate","name":"Real World Manipulation","desc":"Controls an entire starfield zone on the map to freely deal continuous AoE damage."}]},
+  "Zhask":{"role":"Mage","skills":[{"type":"Passive","name":"Dominator's Power","desc":"Nightmaric Spawn stores energy; a fully charged spawn is significantly more powerful."},{"type":"Skill 1","name":"Nightmaric Spawn","desc":"Summons the Nightmaric Spawn turret to attack nearby enemies automatically."},{"type":"Skill 2","name":"Mind Eater","desc":"Fires a mind parasite that slows the first enemy it hits."},{"type":"Skill 3","name":"Hive Clones","desc":"Spawns multiple tiny soldier minions to march toward enemies."},{"type":"Ultimate","name":"Galaxy Collapse","desc":"Merges with the Nightmaric Spawn to become a supremely powerful entity."}]},
+  "Zilong":{"role":"Fighter/Assassin","skills":[{"type":"Passive","name":"Dragon Flurry","desc":"Every 5th basic attack deals extra damage and briefly boosts attack speed."},{"type":"Skill 1","name":"Spear Flip","desc":"Grabs an enemy and flips them over his head, dealing physical damage."},{"type":"Skill 2","name":"Spear Strike","desc":"Dashes to a target enemy and deals physical damage."},{"type":"Ultimate","name":"Supreme Warrior","desc":"Massively boosts movement speed, attack speed, and removes all slows."}]},
+  "Nolan":{"role":"Assassin","skills":[{"type":"Passive","name":"Spatial Superposition","desc":"Hitting enemies or crossing slash lines creates extended dimensional rifts."},{"type":"Skill 1","name":"Temporal Rift","desc":"Slashes forward, creating two parallel damage lines in the air."},{"type":"Skill 2","name":"Quantum Entanglement","desc":"Instantly teleports back to a previously placed rift position."},{"type":"Ultimate","name":"Parallel Universe","desc":"Fires a powerful slash that intersects with all active rifts for massive damage."}]},
+  "Chip":{"role":"Support/Tank","skills":[{"type":"Passive","name":"Micro-Missile","desc":"Basic attacks fire micro missiles that bounce to additional nearby enemies."},{"type":"Skill 1","name":"Crash Course","desc":"Dashes forward, dealing damage to all enemies in the path."},{"type":"Skill 2","name":"Overtime","desc":"Places a portal that Chip and allies can teleport through."},{"type":"Ultimate","name":"System Restart","desc":"Knocks up all nearby enemies and generates a large protective shield."}]},
+  "Lukas":{"role":"Fighter","skills":[{"type":"Passive","name":"Resonant Impact","desc":"Skill casts build resonance stacks that amplify the next skill's power."},{"type":"Skill 1","name":"Cross Impact","desc":"Slashes in a cross pattern, dealing physical damage in two directions."},{"type":"Skill 2","name":"Charged Stance","desc":"Charges up before launching a powerful forward dash attack."},{"type":"Ultimate","name":"Shatter Drive","desc":"Charges forward and detonates all resonance for massive AoE physical damage."}]},
+  "Joy":{"role":"Mage/Assassin","skills":[{"type":"Passive","name":"Rhythm Hottie","desc":"Perfectly timed skill casts charge up Bounce for extra rhythm hits."},{"type":"Skill 1","name":"Star Beats!","desc":"Dashes to a target, dealing magic damage on contact."},{"type":"Skill 2","name":"Chuunibyou Inspiration","desc":"Fires a laser of music notes that deals magic damage in a line."},{"type":"Ultimate","name":"My Way!","desc":"Spins and chases enemies in a flurry of rapid magical strikes."}]},
+  "Ixia":{"role":"Marksman","skills":[{"type":"Passive","name":"Tactical Reinforcement","desc":"Switching attack modes grants a bonus fire for extra attack speed."},{"type":"Skill 1","name":"Parallel Formation","desc":"Replicates basic attack fire across a wide AoE area."},{"type":"Skill 2","name":"Phase Transition","desc":"Toggles between focused single-target and wide AoE attack modes."},{"type":"Ultimate","name":"All-Out Strike","desc":"Unleashes a rapid AoE barrage that damages all enemies in range."}]},
+  "Zhuxin":{"role":"Mage/Support","skills":[{"type":"Passive","name":"Blessed Touch","desc":"Skill casts empower the next basic attack to heal a nearby allied hero."},{"type":"Skill 1","name":"Spirit Veil","desc":"Releases flower spirits outward in a ring to slow and damage enemies."},{"type":"Skill 2","name":"Blossom Rush","desc":"Dashes forward and heals herself and the nearest allied hero."},{"type":"Ultimate","name":"Blossom Tribute","desc":"Summons a large flower that continuously heals all nearby allied heroes."}]},
+  "Suyou":{"role":"Fighter/Assassin","skills":[{"type":"Passive","name":"Flowing Blade","desc":"Skill hits build blade energy stacks that empower the next skill."},{"type":"Skill 1","name":"Rushing Current","desc":"Dashes forward, slashing all enemies in the path."},{"type":"Skill 2","name":"Spiraling Edge","desc":"Spins and releases a wide circular slash around him."},{"type":"Ultimate","name":"Dragon's Wrath","desc":"Transforms and delivers a multi-hit slash combo to all nearby enemies."}]},
+  "Floryn":{"role":"Support","skills":[{"type":"Passive","name":"Dew","desc":"The Lantern's equipment upgrades are shared with the lowest-gold ally."},{"type":"Skill 1","name":"Trickle","desc":"Fires a healing seed at an ally; explodes on enemies to deal damage."},{"type":"Skill 2","name":"Sprout","desc":"Throws a seed that damages and slows all enemies it hits."},{"type":"Ultimate","name":"Bloom","desc":"Heals all allied heroes across the entire map simultaneously."}]},
+  "Aamon":{"role":"Assassin","skills":[{"type":"Passive","name":"Invisible Armor","desc":"Shard fragments orbiting Aamon form armor that blocks incoming damage."},{"type":"Skill 1","name":"Sleet Gear","desc":"Throws ice shards that orbit an enemy and deal continuous damage."},{"type":"Skill 2","name":"Endless Shards","desc":"Flings all orbiting shards at a target for a high burst combo."},{"type":"Ultimate","name":"Icicle Illuminati","desc":"Enters stealth and massively empowers shard damage for surprise attacks."}]},
+  "Miya":{"role":"Marksman","skills":[
+    {"type":"Passive","name":"Turbo","desc":"Basic attacks stack attack speed; at full stacks, each attack summons a Moonlight Shadow dealing bonus physical damage."},
+    {"type":"Skill 1","name":"Moon Arrow","desc":"Fires two additional arrows with the next basic attack, dealing physical damage to the main target and reduced damage to nearby enemies."},
+    {"type":"Skill 2","name":"Arrow of Eclipse","desc":"Fires a ring of arrows that stuns and damages all enemies in the target area."},
+    {"type":"Ultimate","name":"Hidden Moonlight","desc":"Enters stealth and removes all slows, greatly boosting attack speed and movement speed."}
+  ]},
+  "Eudora":{"role":"Mage","skills":[
+    {"type":"Passive","name":"Superconductor","desc":"Skills apply Superconductor on enemies; subsequent skills trigger powerful bonus effects on marked targets."},
+    {"type":"Skill 1","name":"Forked Lightning","desc":"Fires lightning in a fan-shaped area; chain lightning links between marked enemies for bonus damage."},
+    {"type":"Skill 2","name":"Ball Lightning","desc":"Throws a ball of lightning that stuns enemies; targets with Superconductor trigger an AoE stun on nearby enemies."},
+    {"type":"Ultimate","name":"Thunder's Wrath","desc":"Calls down a massive lightning strike in an area; Superconductor-marked targets trigger delayed Thunderbursts for extra damage."}
+  ]},
+  "Kaja":{"role":"Support/Fighter","skills":[
+    {"type":"Passive","name":"Wrath Sanction","desc":"Every 6 seconds, the next basic attack deals bonus magic damage based on max HP and paralyzes nearby enemies with bouncing lightning."},
+    {"type":"Skill 1","name":"Ring of Order","desc":"Releases an expanding and contracting electric ring that damages and paralyzes all enemies it passes through, restoring Kaja's HP on hit."},
+    {"type":"Skill 2","name":"Lightning Bomb","desc":"Dashes to a location and drops a lightning bomb that damages and slows enemies in the area."},
+    {"type":"Ultimate","name":"Divine Judgment","desc":"Suppresses a target hero and channels energy that pulls them toward Kaja, dealing continuous magic damage."}
+  ]},
+  "Marcel":{"role":"Support/Tank","skills":[
+    {"type":"Passive","name":"Platinum Snap","desc":"Marcel's camera companion Clemar automatically snaps nearby enemy heroes, briefly immobilizing them and dealing true damage based on max HP; Marcel and one nearby ally receive a shield on each snap."},
+    {"type":"Skill 1","name":"Framed Moment","desc":"After a short delay, Clemar fires a shot dealing high physical damage scaled with Marcel's attack and defense stats, briefly immobilizing the target."},
+    {"type":"Skill 2","name":"Tracking Shot","desc":"Grants Marcel a movement speed boost, significantly stronger when moving toward enemies; reactivating dashes him forward while leaving a phantom behind."},
+    {"type":"Ultimate","name":"Golden Hour","desc":"Clemar takes a wide-angle shot, placing all units inside the zone into Frozen Moment — unable to move and immune to damage except from Marcel — while all projectiles are suspended and released with reduced damage when the effect ends."}
+  ]},
+  "Kalea":{"role":"Support/Fighter","skills":[
+    {"type":"Passive","name":"Surge of Life","desc":"After using a skill, Kalea creates a Water Zone on the ground. Casting another skill inside the zone absorbs it, enhancing her next 3 basic attacks: dash+damage, flurry+heal for herself and nearby ally, and a tail slam that creates a new Water Zone."},
+    {"type":"Skill 1","name":"Wavebreaker","desc":"Slams the ground to create a wave that damages and slows nearby enemies."},
+    {"type":"Skill 2","name":"Tidal Strike","desc":"Dashes forward and body-slams the nearest enemy, lifting them airborne. If she crashes into a wall or Water Zone edge, she leaps up and slams down on a chosen location instead."},
+    {"type":"Ultimate","name":"Tsunami Slam","desc":"Grabs an enemy hero with her tail, leaps into the air, and slams them into the ground in the joystick direction, dealing damage to the target and all nearby enemies."}
+  ]},
+  "Zetian":{"role":"Mage","skills":[
+    {"type":"Passive","name":"Celestial Armament","desc":"Hitting enemies with skills grants Spell Vamp stacks. When enemies approach melee range, knocks them back and generates a temporary shield."},
+    {"type":"Skill 1","name":"Phoenix Strike","desc":"Fires a Phoenix Wave forward; hitting an enemy automatically fires up to two more waves, with the final wave dealing more damage and pulling enemies in."},
+    {"type":"Skill 2","name":"Phoenix Descent","desc":"Summons a phoenix spirit in a target area that damages and reduces magic defense; can recast to move the spirit to a new location."},
+    {"type":"Ultimate","name":"Fury of the Phoenix","desc":"Grants allies a movement speed boost while globally stunning all enemy heroes, dealing magic damage and revealing their locations."}
+  ]},
+  "Obsidia":{"role":"Marksman","skills":[
+    {"type":"Passive","name":"Return to Bone","desc":"Attacks and skill hits build Bone Energy; at full stacks, converts into Bone Shards that add extra hits to each basic attack, inheriting her attack effects."},
+    {"type":"Skill 1","name":"Abyssal Bone Needle","desc":"Fires a piercing bone projectile that deals physical damage to the first enemy hero hit and triggers Bone Energy generation."},
+    {"type":"Skill 2","name":"Phantom Shadowmeld","desc":"Briefly sinks into the abyss, gaining a burst of movement speed for quick repositioning or kiting; empowered by the ultimate."},
+    {"type":"Ultimate","name":"Hunt of Bone","desc":"Fires the Bones of Wrath to stun the first enemy hero hit, then dashes to and tethers the target, disabling their displacement skills and sticking close to them."}
+  ]}
+}
+const BANS=5, PICKS=5;
+// ── HERO IMAGE SOURCE — GitHub Pages ─────────────────────────────────────
+const _IMG_BASE = 'https://GinoongTinola.github.io/mlbb-picks-and-bans/heroes/images';
+const _AUD_BASE = 'https://GinoongTinola.github.io/mlbb-picks-and-bans/heroes/audio';
+function _safeFile(name){
+  return name.replace(/'/g,'').replace(/\s+/g,'_').replace(/\./g,'');
+}
+function heroImgUrl(name){
+  return _IMG_BASE+'/'+_safeFile(name)+'.jpg';
+}
+const _ROLE_COLORS={
+  'Tank':['#1A4A9A','#0D2D66'],'Fighter':['#8A3012','#5A1E0A'],
+  'Assassin':['#4A1F70','#2E1245'],'Mage':['#0F5A5A','#093838'],
+  'Marksman':['#705808','#4A3A05'],'Support':['#0F5028','#08321A'],
+};
+function _roleColors(name){const r=(HEROES[name]?.role||'').split('/')[0];return _ROLE_COLORS[r]||['#1A3A5A','#0D2438'];}
+function heroAvatarUrl(name,w,h){
+  const [c1,c2]=_roleColors(name);
+  const initials=name.split(/\s+/).map(w=>w[0]).join('').slice(0,2).toUpperCase();
+  const role=(HEROES[name]?.role||'').split('/')[0];
+  const mid=h*0.48,rY=h*0.72,nY=h*0.88;
+  const fs=Math.min(w,h)*0.28,fsr=Math.max(7,h*0.1),fsn=Math.max(6,h*0.09);
+  const svg=`<svg xmlns='http://www.w3.org/2000/svg' width='${w}' height='${h}' viewBox='0 0 ${w} ${h}'>`+
+    `<defs><linearGradient id='g' x1='0' y1='0' x2='0' y2='1'>`+
+    `<stop offset='0%' stop-color='${c1}'/><stop offset='100%' stop-color='${c2}'/></linearGradient></defs>`+
+    `<rect width='${w}' height='${h}' fill='url(#g)'/>`+
+    `<text x='${w/2}' y='${mid}' text-anchor='middle' dominant-baseline='middle' font-family='Arial,sans-serif' font-size='${fs}' font-weight='900' fill='white' opacity='0.9'>${initials}</text>`+
+    `<text x='${w/2}' y='${rY}' text-anchor='middle' dominant-baseline='middle' font-family='Arial,sans-serif' font-size='${fsr}' font-weight='700' fill='white' opacity='0.5' letter-spacing='1'>${role.toUpperCase()}</text>`+
+    `<text x='${w/2}' y='${nY}' text-anchor='middle' dominant-baseline='middle' font-family='Arial,sans-serif' font-size='${fsn}' fill='white' opacity='0.35'>${name.replace(/&/g,'&amp;').replace(/'/g,'&apos;')}</text>`+
+    `</svg>`;
+  return 'data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg);
+}
+function attachImgFallback(img,name,w,h){
+  img.onerror=function(){img.src=heroAvatarUrl(name,w||86,h||68);img.onerror=null;};
+}
+function _imgErr(img){
+  const name=img.dataset.hero||img.alt;img.onerror=null;
+  img.src=heroAvatarUrl(name,86,68);
+}
+// ─────────────────────────────────────────────────────────────────────────
+const STORAGE_KEY = 'mlbb_draft_v2';
+
+
+function getState(){
+  try{ return JSON.parse(localStorage.getItem(STORAGE_KEY)||'null'); } catch(e){ return null; }
+}
+function defaultState(){
+  return {
+    blueTeamName:'BLUE SIDE', redTeamName:'RED SIDE',
+    blueNote:'', redNote:'', matchInfo:'',
+    scores:{blue:0, red:0},
+    bans:{blue:Array(BANS).fill(null), red:Array(BANS).fill(null)},
+    picks:{blue:Array(PICKS).fill(null), red:Array(PICKS).fill(null)},
+    players:{blue:{}, red:{}},
+    activeSlot:null,  // {side:'blue'|'red', type:'ban'|'pick', index:0-4}
+    ts: Date.now()
+  };
+}
+function saveState(st){ st.ts=Date.now(); localStorage.setItem(STORAGE_KEY, JSON.stringify(st)); }
+
+const ROLES = ['All','Tank','Fighter','Assassin','Mage','Marksman','Support'];
+let st = getState() || defaultState();
+let activeSlot = null; // {side, type, index}
+let isBanMode = false;
+let roleFilter = 'All';
+let confirmCb = null;
+let toastTimer = null;
+
+// ─── SAVE / BROADCAST ───
+function broadcast(){
+  const s = JSON.parse(JSON.stringify(st));
+  s.activeSlot = activeSlot;
+  saveState(s);
+}
+
+// ─── SYNC INPUTS → state ───
+function syncInputs(){
+  st.blueTeamName = document.getElementById('blueTeamName').value;
+  st.redTeamName  = document.getElementById('redTeamName').value;
+  st.blueNote     = document.getElementById('blueNote').value;
+  st.redNote      = document.getElementById('redNote').value;
+  st.matchInfo    = document.getElementById('matchInfo').value;
+  broadcast();
+}
+
+['blueTeamName','redTeamName','blueNote','redNote','matchInfo'].forEach(id=>{
+  document.getElementById(id).addEventListener('input', syncInputs);
+});
+
+// ─── SCORE ───
+document.getElementById('blueScorePlus').onclick=()=>{st.scores.blue=Math.max(0,(st.scores.blue||0)+1);syncScore();broadcast();};
+document.getElementById('blueScoreMinus').onclick=()=>{st.scores.blue=Math.max(0,(st.scores.blue||0)-1);syncScore();broadcast();};
+document.getElementById('redScorePlus').onclick=()=>{st.scores.red=Math.max(0,(st.scores.red||0)+1);syncScore();broadcast();};
+document.getElementById('redScoreMinus').onclick=()=>{st.scores.red=Math.max(0,(st.scores.red||0)-1);syncScore();broadcast();};
+function syncScore(){
+  document.getElementById('scoreBlue').textContent=st.scores.blue||0;
+  document.getElementById('scoreRed').textContent=st.scores.red||0;
+}
+
+// ─── RESET ───
+document.getElementById('resetBtn').onclick=()=>{
+  showConfirm('New Game?','Current draft will be cleared.','Clear',()=>{
+    st=defaultState();
+    activeSlot=null;
+    document.getElementById('blueTeamName').value='BLUE SIDE';
+    document.getElementById('redTeamName').value='RED SIDE';
+    document.getElementById('blueNote').value='';
+    document.getElementById('redNote').value='';
+    document.getElementById('matchInfo').value='';
+    syncScore();buildBoards();broadcast();setIdle();
+    showToast('New game ready!');
+  });
+};
+
+// ─── SAVE ───
+const savedGames = JSON.parse(localStorage.getItem('mlbb_saved')||'[]');
+document.getElementById('saveBtn').onclick=()=>{
+  const bp=st.picks.blue.filter(Boolean),rp=st.picks.red.filter(Boolean);
+  if(!bp.length&&!rp.length){showToast('Add picks first');return;}
+  const g={id:Date.now(),date:new Date().toLocaleString('en-PH'),
+    blueTeam:st.blueTeamName,redTeam:st.redTeamName,
+    scores:{...st.scores},
+    bans:JSON.parse(JSON.stringify(st.bans)),
+    picks:JSON.parse(JSON.stringify(st.picks))};
+  savedGames.unshift(g);
+  localStorage.setItem('mlbb_saved',JSON.stringify(savedGames.slice(0,50)));
+  showToast('Saved! ◆');
+};
+
+// ─── BUILD SLOT GRIDS ───
+function usedHeroes(){
+  const u=new Set();
+  ['blue','red'].forEach(s=>{
+    st.bans[s].forEach(h=>h&&u.add(h));
+    st.picks[s].forEach(h=>h&&u.add(h));
+  });
+  return u;
+}
+
+function buildBoards(){
+  ['blue','red'].forEach(side=>{
+    // BANS
+    const bg = document.getElementById(side+'BansGrid');
+    bg.innerHTML='';
+    st.bans[side].forEach((hero,i)=>{
+      const d=document.createElement('div');
+      const isActive = activeSlot&&activeSlot.side===side&&activeSlot.type==='ban'&&activeSlot.index===i;
+      d.className='mini-ban '+side+'-ban '+(hero?'filled':'empty-slot')+(isActive?' active-slot':'');
+      if(hero){
+        const img=document.createElement('img');img.src=heroImgUrl(hero);img.alt=hero;
+        attachImgFallback(img, hero, 56, 56);
+        d.appendChild(img);
+        const rm=document.createElement('button');rm.className='mini-rm';rm.textContent='✕';
+        rm.onclick=e=>{e.stopPropagation();st.bans[side][i]=null;buildBoards();broadcast();};
+        d.appendChild(rm);
+      }
+      d.onclick=()=>selectSlot(side,'ban',i);
+      bg.appendChild(d);
+    });
+    // PICKS
+    const pg = document.getElementById(side+'PicksGrid');
+    pg.innerHTML='';
+    st.picks[side].forEach((hero,i)=>{
+      const d=document.createElement('div');
+      const isActive = activeSlot&&activeSlot.side===side&&activeSlot.type==='pick'&&activeSlot.index===i;
+      d.className='mini-pick '+side+'-pick '+(hero?'filled':'empty-slot')+(isActive?' active-slot':'');
+      if(hero){
+        const img=document.createElement('img');img.src=heroImgUrl(hero);img.alt=hero;
+        attachImgFallback(img, hero, 80, 80);
+        d.appendChild(img);
+        const nm=document.createElement('div');nm.className='mini-hero-name';nm.textContent=hero;d.appendChild(nm);
+        const rm=document.createElement('button');rm.className='mini-rm';rm.textContent='✕';
+        rm.onclick=e=>{e.stopPropagation();st.picks[side][i]=null;buildBoards();broadcast();};
+        d.appendChild(rm);
+      }
+      d.onclick=()=>selectSlot(side,'pick',i);
+      pg.appendChild(d);
+    });
+  });
+}
+
+// ─── SELECT SLOT ───
+function selectSlot(side,type,index){
+  activeSlot={side,type,index};
+  isBanMode=(type==='ban');
+  buildBoards();
+  buildHeroGrid();
+  updateSlotIndicator();
+  broadcast();
+  document.getElementById('search-bar').focus();
+}
+function setIdle(){
+  activeSlot=null;isBanMode=false;
+  buildBoards();buildHeroGrid();updateSlotIndicator();broadcast();
+}
+function updateSlotIndicator(){
+  const el=document.getElementById('slot-indicator');
+  if(!activeSlot){el.className='slot-indicator idle';el.textContent='← Click a ban / pick slot';return;}
+  const {side,type,index}=activeSlot;
+  el.className='slot-indicator '+(type==='ban'?'ban-mode':'pick-mode');
+  el.textContent=(type==='ban'?'🚫 BAN':'⚔ PICK')+' — '+(side==='blue'?'🔵 BLUE':'🔴 RED')+' · Slot '+(index+1);
+}
+
+// ─── ROLE FILTERS ───
+function buildRoleFilters(){
+  const cont=document.getElementById('role-filters');
+  cont.innerHTML=ROLES.map(r=>`<button class="rfbtn${r===roleFilter?' active':''}" data-role="${r}">${r}</button>`).join('');
+  cont.querySelectorAll('.rfbtn').forEach(b=>b.onclick=()=>{
+    roleFilter=b.dataset.role;buildRoleFilters();buildHeroGrid();
+  });
+}
+
+// ─── HERO GRID ───
+function buildHeroGrid(){
+  const used=usedHeroes();
+  const q=document.getElementById('search-bar').value.toLowerCase();
+  const list=Object.keys(HEROES).filter(h=>{
+    if(q&&!h.toLowerCase().includes(q))return false;
+    if(roleFilter!=='All'&&!HEROES[h].role.includes(roleFilter))return false;
+    return true;
+  }).sort();
+  const grid=document.getElementById('hero-grid');
+  grid.innerHTML=list.map(h=>`
+    <div class="hcard${isBanMode?' ban-mode':''}${used.has(h)?' used':''}" data-hero="${h}">
+      <img class="hcard-img" src="${heroImgUrl(h)}" alt="${h}" data-hero="${h}" data-tried="0" onerror="_imgErr(this)"/>
+      <div class="hcard-info">
+        <div class="hcard-name">${h}</div>
+        <div class="hcard-role">${HEROES[h].role}</div>
+      </div>
+    </div>`).join('');
+  grid.querySelectorAll('.hcard:not(.used)').forEach(card=>{
+    card.onclick=()=>confirmPick(card.dataset.hero);
+  });
+}
+
+document.getElementById('search-bar').addEventListener('input',buildHeroGrid);
+
+// ─── PICK / BAN HERO ───
+function confirmPick(hero){
+  if(!activeSlot){showToast('Select a slot first!');return;}
+  const{side,type,index}=activeSlot;
+  if(type==='ban') st.bans[side][index]=hero;
+  else             st.picks[side][index]=hero;
+  buildBoards();broadcast();
+  showToast((type==='ban'?'Banned: ':'Picked: ')+hero);
+  // Auto-advance to next empty slot of same type
+  autoAdvance(side,type,index);
+}
+
+function autoAdvance(side,type,prevIdx){
+  // Try next empty on same side
+  const arr = type==='ban' ? st.bans : st.picks;
+  for(let i=prevIdx+1;i<arr[side].length;i++){
+    if(!arr[side][i]){ selectSlot(side,type,i); return; }
+  }
+  // Try other side
+  const otherSide = side==='blue'?'red':'blue';
+  for(let i=0;i<arr[otherSide].length;i++){
+    if(!arr[otherSide][i]){ selectSlot(otherSide,type,i); return; }
+  }
+  setIdle();
+}
+
+// ─── CONFIRM MODAL ───
+function showConfirm(title,sub,yesLbl,cb){
+  confirmCb=cb;
+  document.getElementById('confirmTitle').textContent=title;
+  document.getElementById('confirmSub').textContent=sub;
+  document.getElementById('confirmYes').textContent=yesLbl;
+  document.getElementById('confirmModal').classList.add('open');
+}
+document.getElementById('confirmYes').onclick=()=>{
+  document.getElementById('confirmModal').classList.remove('open');
+  confirmCb&&confirmCb();
+};
+document.getElementById('confirmNo').onclick=()=>document.getElementById('confirmModal').classList.remove('open');
+
+// ─── TOAST ───
+function showToast(msg){
+  const t=document.getElementById('toast');t.textContent=msg;t.classList.add('show');
+  clearTimeout(toastTimer);toastTimer=setTimeout(()=>t.classList.remove('show'),2200);
+}
+
+// ─── INIT ───
+document.getElementById('blueTeamName').value=st.blueTeamName||'BLUE SIDE';
+document.getElementById('redTeamName').value=st.redTeamName||'RED SIDE';
+document.getElementById('blueNote').value=st.blueNote||'';
+document.getElementById('redNote').value=st.redNote||'';
+document.getElementById('matchInfo').value=st.matchInfo||'';
+syncScore();
+buildBoards();
+buildRoleFilters();
+buildHeroGrid();
+broadcast();
+</script>
+</body>
+</html>
